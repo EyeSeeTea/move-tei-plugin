@@ -25,31 +25,42 @@ const lockedEvent =
 const programNotAssigned: Translate = (_report, target) =>
     target && { kind: "program-not-assigned", program: target.program, orgUnit: target.to };
 
-const translations: Readonly<Record<string, Translate>> = {
-    E1047: lockedEvent("expired-period"),
-    E1043: lockedEvent("completion-expired"),
-    E1083: lockedEvent("needs-reopen"),
-    E1326: lockedEvent("needs-reopen"),
-    E1029: programNotAssigned,
-    E1041: programNotAssigned,
-    E1000: (_report, target) => target && { kind: "no-write-access", orgUnit: target.to },
-    E1091: (_report, target) =>
-        target && { kind: "program-not-movable", program: target.program, reason: "no-data-write" },
-    E1003: () => ({ kind: "registration-not-movable" }),
-    E1303: (report, target, fieldNames) => {
-        const field = missingFieldOf(report);
-        const missingField =
-            field === undefined ? report.message : (fieldNames.get(field) ?? field);
-        return (
+// A Map, not an object literal: a code such as "constructor" would find Object.prototype's members.
+const translations: ReadonlyMap<string, Translate> = new Map<string, Translate>([
+    ["E1047", lockedEvent("expired-period")],
+    ["E1043", lockedEvent("completion-expired")],
+    ["E1083", lockedEvent("needs-reopen")],
+    ["E1326", lockedEvent("needs-reopen")],
+    ["E1029", programNotAssigned],
+    ["E1041", programNotAssigned],
+    ["E1000", (_report, target) => target && { kind: "no-write-access", orgUnit: target.to }],
+    [
+        "E1091",
+        (_report, target) =>
             target && {
-                kind: "completion-blocked",
-                event: report.uid,
+                kind: "program-not-movable",
                 program: target.program,
-                missingField,
-            }
-        );
-    },
-};
+                reason: "no-data-write",
+            },
+    ],
+    ["E1003", () => ({ kind: "registration-not-movable" })],
+    [
+        "E1303",
+        (report, target, fieldNames) => {
+            const field = missingFieldOf(report);
+            const missingField =
+                field === undefined ? report.message : (fieldNames.get(field) ?? field);
+            return (
+                target && {
+                    kind: "completion-blocked",
+                    event: report.uid,
+                    program: target.program,
+                    missingField,
+                }
+            );
+        },
+    ],
+]);
 
 const other = (report: TrackerErrorReport): MoveProblem => ({
     kind: "other",
@@ -68,7 +79,7 @@ export const toMoveProblems = (
 ): ReadonlyArray<MoveProblem> => {
     const problems = reports.map(
         report =>
-            translations[report.errorCode]?.(report, targetOf(report.uid), fieldNames) ??
+            translations.get(report.errorCode)?.(report, targetOf(report.uid), fieldNames) ??
             other(report)
     );
     const unique = new Map(problems.map(problem => [JSON.stringify(problem), problem]));

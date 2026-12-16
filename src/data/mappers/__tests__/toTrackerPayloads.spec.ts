@@ -130,6 +130,32 @@ describe("toTrackerPayloads", () => {
         });
     });
 
+    describe("with a completed event of a blocking stage that has no completedAt", () => {
+        const withoutCompletedAt = {
+            ...t20,
+            events: t20.events.map(event =>
+                event.event === completedT20 ? { ...event, completedAt: undefined } : event
+            ),
+        };
+        const write = toTrackerPayloads(withoutCompletedAt, planAllTo(t20), new Set([stageA]));
+
+        it("reopens it and completes it again with its last update as the completion", () => {
+            const moved = byId(write.move.events).get(completedT20);
+
+            expect([
+                write.reopen?.events.map(event => event.event),
+                moved?.status,
+                moved?.completedAt,
+                write.locked.map(event => event.completedAt),
+            ]).toEqual([
+                [completedT20],
+                "COMPLETED",
+                "2026-12-10T16:40:47.468",
+                ["2026-12-10T16:40:47.468"],
+            ]);
+        });
+    });
+
     describe("with events an abandoned pending record still has to complete", () => {
         const write = toTrackerPayloads(t20, planAllTo(t20), noLockedStages, [
             { event: activeT20, completedAt: "2026-01-02T03:04:05.000" },

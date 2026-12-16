@@ -29,6 +29,10 @@ describe("isIdle", () => {
             expect(isIdle(pendingRecord({ releasedAt: now.toISOString() }), now)).toBe(true);
         });
 
+        it("is idle when takenAt cannot be read as a date, so the lock cannot last forever", () => {
+            expect(isIdle(pendingRecord({ takenAt: "yesterday" }), now)).toBe(true);
+        });
+
         it("is idle once abandoned, a millisecond past the limit", () => {
             expect(isIdle(pendingRecord({ takenAt: takenAgo(abandonedAfterMs + 1) }), now)).toBe(
                 true

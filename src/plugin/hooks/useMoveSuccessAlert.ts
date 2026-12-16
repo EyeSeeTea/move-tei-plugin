@@ -20,6 +20,10 @@ const withSessionStorage = <T>(use: (storage: Storage) => T, fallback: T): T => 
 export const saveMoveSuccess = (message: string): void =>
     withSessionStorage(storage => storage.setItem(moveSuccessStorageKey, message), undefined);
 
+/** For a reload that failed: the message would show up later, on a page it does not belong to. */
+export const discardMoveSuccess = (): void =>
+    withSessionStorage(storage => storage.removeItem(moveSuccessStorageKey), undefined);
+
 const takeMoveSuccess = (): string | undefined =>
     withSessionStorage(storage => {
         const message = storage.getItem(moveSuccessStorageKey);

@@ -137,4 +137,17 @@ describe("toMoveProblems", () => {
             ]);
         });
     });
+
+    it("reads a code that is also a member of every object, such as constructor, as any other code", () => {
+        const report: TrackerErrorReport = {
+            errorCode: "constructor",
+            message: "Not a DHIS2 code",
+            trackerType: "EVENT",
+            uid: "EventMoved1",
+        };
+
+        expect(toMoveProblems([report], everyObjectGoesTo, noFieldNames)).toEqual([
+            { kind: "other", code: "constructor", message: "Not a DHIS2 code" },
+        ]);
+    });
 });

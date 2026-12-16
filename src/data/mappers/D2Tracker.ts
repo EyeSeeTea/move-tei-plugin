@@ -27,6 +27,7 @@ const eventCodec = Codec.interface({
     status: string,
     occurredAt: optional(string),
     completedAt: optional(string),
+    updatedAt: optional(string),
 });
 
 const orgUnitCodec = Codec.interface({ id: string, displayName: string, path: string });
