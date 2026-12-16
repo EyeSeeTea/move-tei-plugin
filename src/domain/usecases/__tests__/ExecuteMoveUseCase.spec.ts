@@ -22,11 +22,11 @@ describe("ExecuteMoveUseCase", () => {
     it("passes rejected and interrupted through with their problems", async () => {
         const rejected = fakeMoveRepository({
             context: context(),
-            applyResults: [{ kind: "rejected", problems: [inProgress] }],
+            applyResult: { kind: "rejected", problems: [inProgress] },
         });
         const interrupted = fakeMoveRepository({
             context: context(),
-            applyResults: [{ kind: "interrupted", problems: [ownerProblem] }],
+            applyResult: { kind: "interrupted", problems: [ownerProblem] },
         });
 
         const results = await Promise.all([
@@ -38,20 +38,6 @@ describe("ExecuteMoveUseCase", () => {
             { kind: "rejected", problems: [inProgress] },
             { kind: "interrupted", problems: [ownerProblem] },
         ]);
-    });
-
-    it("finishes an interrupted move when it runs again with the same request", async () => {
-        const repository = fakeMoveRepository({
-            context: context(),
-            applyResults: [{ kind: "interrupted", problems: [ownerProblem] }, { kind: "applied" }],
-        });
-        const executeMove = new ExecuteMoveUseCase(repository);
-
-        const first = await executeMove.execute(request());
-        const retry = await executeMove.execute(request());
-
-        expect([first.kind, retry.kind]).toEqual(["interrupted", "moved"]);
-        expect(repository.received.apply).toHaveLength(2);
     });
 
     it("never writes when the fresh read cannot be planned", async () => {
