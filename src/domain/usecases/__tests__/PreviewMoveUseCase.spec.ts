@@ -40,7 +40,7 @@ describe("PreviewMoveUseCase", () => {
 
     it("never reaches the dry run when the fresh read cannot be planned", async () => {
         const repository = fakeMoveRepository({
-            context: context({ notMovable: [noDataWrite(mh)] }),
+            context: context(noDataWrite(mh)),
         });
 
         const preview = await new PreviewMoveUseCase(repository).execute(

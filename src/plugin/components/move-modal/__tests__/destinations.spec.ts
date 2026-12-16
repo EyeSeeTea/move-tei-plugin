@@ -8,7 +8,6 @@ import {
 } from "../destinations";
 import {
     captureRoot,
-    mh,
     mhDestination,
     mhUnit,
     moveContext,
@@ -24,38 +23,14 @@ const deepUnit = {
     path: "/CountryRoot/DistrictUnit/ChiefdomUnit/OrgUnitDeep",
 };
 
+// Which org units are valid is the domain's rule (validDestinations); the modal only sorts them.
 describe("destinationOptions", () => {
-    it("offers the program's assigned org units inside the capture scope, except where its enrollments are", () => {
-        expect([
-            destinationOptions(moveContext(), sv, [captureRoot.id]),
-            destinationOptions(moveContext(), mh, [captureRoot.id]),
-        ]).toEqual([[njandama], [mhDestination]]);
-    });
-
-    it("keeps every org unit when the program's enrollments are in several of them", () => {
-        const context = moveContext();
-        const spread = moveContext({
-            enrollments: [
-                ...context.enrollments,
-                { id: "EnrollSV002", program: sv, orgUnit: njandama.id, events: [] },
-            ],
-        });
-
-        expect(
-            destinationOptions(spread, sv, [captureRoot.id]).map(orgUnit => orgUnit.name)
-        ).toEqual(["Ngelehun CHC", "Njandama MCHP"]);
-    });
-
-    it("offers an org unit below any capture root, sorted by name", () => {
+    it("lists the valid destinations by name", () => {
         expect(
             destinationOptions(moveContext(), sv, [captureRoot.id, "OtherRoot01"]).map(
                 orgUnit => orgUnit.name
             )
         ).toEqual(["Far away clinic", "Njandama MCHP"]);
-    });
-
-    it("offers nothing for a program without metadata", () => {
-        expect(destinationOptions(moveContext({ programs: [] }), sv, [captureRoot.id])).toEqual([]);
     });
 });
 

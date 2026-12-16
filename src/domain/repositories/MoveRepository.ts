@@ -5,7 +5,7 @@ import { ApplyResult } from "../entities/MoveResult";
 import { Id } from "../entities/Ref";
 
 export interface MoveRepository {
-    /** Marks in `notMovable` every program that could not be read in full. */
+    /** The facts the move rules need: access, whether each enrollment was read in full, the pending move. */
     getContext(teiId: Id): Promise<MoveContext>;
     /** Dry run. An empty list means the plan is valid. */
     validate(plan: MovePlan): Promise<ReadonlyArray<MoveProblem>>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MoveProblem } from "../../entities/MoveProblem";
-import { context, request } from "../../entities/__tests__/moveFixtures";
+import { context, registrationReadOnly, request } from "../../entities/__tests__/moveFixtures";
 import { ExecuteMoveUseCase } from "../ExecuteMoveUseCase";
 import { fakeMoveRepository } from "./fakeMoveRepository";
 
@@ -55,7 +55,7 @@ describe("ExecuteMoveUseCase", () => {
     });
 
     it("never writes when the fresh read cannot be planned", async () => {
-        const repository = fakeMoveRepository({ context: context({ registrationMovable: false }) });
+        const repository = fakeMoveRepository({ context: context(registrationReadOnly) });
 
         const result = await new ExecuteMoveUseCase(repository).execute(request());
 

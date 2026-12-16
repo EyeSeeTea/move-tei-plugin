@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { NotMovableProgram } from "../MoveContext";
 import { buildMovePlan, PlanResult } from "../MovePlan";
 import {
     teiId,
@@ -16,6 +15,8 @@ import {
     context,
     request,
     noDataWrite,
+    programsWith,
+    registrationReadOnly,
 } from "./moveFixtures";
 
 const planOf = (result: PlanResult) => {
@@ -100,7 +101,7 @@ describe("buildMovePlan", () => {
 
         it("ignoring a flagged program that is not requested", () => {
             const result = buildMovePlan(
-                context({ notMovable: [noDataWrite(mhGroup)] }),
+                context(noDataWrite(mhGroup)),
                 request([[mh, mhDestination]])
             );
 
@@ -136,23 +137,21 @@ describe("buildMovePlan", () => {
         });
 
         it("when the current program is flagged as not movable, so nothing can move", () => {
-            const flagged: NotMovableProgram = { program: sv, reason: "no-stage-access" };
             const result = buildMovePlan(
-                context({ notMovable: [flagged] }),
+                context({
+                    programs: programsWith({ [sv]: { dataRead: false, dataWrite: false } }),
+                }),
                 request([[mh, mhDestination]])
             );
 
             expect(result).toEqual({
                 kind: "invalid",
-                problems: [{ kind: "program-not-movable", ...flagged }],
+                problems: [{ kind: "program-not-movable", program: sv, reason: "no-stage-access" }],
             });
         });
 
         it("when another requested program is flagged as not movable", () => {
-            const result = buildMovePlan(
-                context({ notMovable: [noDataWrite(mh)] }),
-                request([[mh, mhDestination]])
-            );
+            const result = buildMovePlan(context(noDataWrite(mh)), request([[mh, mhDestination]]));
 
             expect(result).toEqual({
                 kind: "invalid",
@@ -161,7 +160,7 @@ describe("buildMovePlan", () => {
         });
 
         it("when the user cannot change the registration, which always moves", () => {
-            const result = buildMovePlan(context({ registrationMovable: false }), request());
+            const result = buildMovePlan(context(registrationReadOnly), request());
 
             expect(result).toEqual({
                 kind: "invalid",
@@ -173,8 +172,8 @@ describe("buildMovePlan", () => {
             const result = buildMovePlan(
                 context({
                     enrollments: [mhActive],
-                    notMovable: [noDataWrite(mh)],
-                    registrationMovable: false,
+                    ...noDataWrite(mh),
+                    ...registrationReadOnly,
                 }),
                 request([[mh, mhDestination]])
             );

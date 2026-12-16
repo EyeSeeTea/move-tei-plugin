@@ -9,13 +9,20 @@ import {
     MoveModalState,
 } from "../move-modal-state";
 import {
+    interruptedMove,
     mh,
     mhDestination,
     moveContext,
+    noAccess,
     njandama,
+    partlyRead,
+    readOnly,
+    registrationReadOnly,
     sv,
     svEnrollment,
     teiId,
+    withAccess,
+    withoutMetadata,
 } from "./moveModalFixtures";
 
 const run = (
@@ -85,16 +92,12 @@ describe("moveModalReducer", () => {
         });
 
         it("still lets them choose when only another program cannot move", () => {
-            expect(
-                kindAfter([
-                    opened(moveContext({ notMovable: [{ program: mh, reason: "no-data-write" }] })),
-                ])
-            ).toBe("choosing");
+            expect(kindAfter([opened(moveContext(withAccess(mh, readOnly)))])).toBe("choosing");
         });
 
         describe("says the patient cannot move", () => {
             it("when the registration cannot change", () => {
-                const state = run([opened(moveContext({ registrationMovable: false }))]);
+                const state = run([opened(moveContext(registrationReadOnly))]);
 
                 expect(state.kind === "cannot-move" && state.problems).toEqual([
                     { kind: "registration-not-movable" },
@@ -102,11 +105,7 @@ describe("moveModalReducer", () => {
             });
 
             it("when the current program cannot move, with its reason", () => {
-                const state = run([
-                    opened(
-                        moveContext({ notMovable: [{ program: sv, reason: "no-stage-access" }] })
-                    ),
-                ]);
+                const state = run([opened(moveContext(withAccess(sv, noAccess)))]);
 
                 expect(state.kind === "cannot-move" && state.problems).toEqual([
                     { kind: "program-not-movable", program: sv, reason: "no-stage-access" },
@@ -128,13 +127,7 @@ describe("moveModalReducer", () => {
             });
 
             it("when the current program's metadata could not be read, instead of offering a reload that cannot fix it", () => {
-                const state = run([
-                    opened(
-                        moveContext({
-                            notMovable: [{ program: sv, reason: "no-program-metadata" }],
-                        })
-                    ),
-                ]);
+                const state = run([opened(moveContext(withoutMetadata(sv)))]);
 
                 expect(state.kind === "cannot-move" && state.problems).toEqual([
                     { kind: "program-not-movable", program: sv, reason: "no-program-metadata" },
@@ -142,27 +135,20 @@ describe("moveModalReducer", () => {
             });
 
             it("rather than asking for a reload when reading again would not help", () => {
-                const context = moveContext({
-                    registrationMovable: false,
-                    notMovable: [{ program: sv, reason: "read-mismatch" }],
-                });
+                const context = moveContext({ ...registrationReadOnly, ...partlyRead(sv) });
 
                 expect(kindAfter([opened(context)])).toBe("cannot-move");
             });
         });
 
         it("asks for a reload when the current program's read did not add up", () => {
-            expect(
-                kindAfter([
-                    opened(moveContext({ notMovable: [{ program: sv, reason: "read-mismatch" }] })),
-                ])
-            ).toBe("needs-reload");
+            expect(kindAfter([opened(moveContext(partlyRead(sv)))])).toBe("needs-reload");
         });
 
         it("does not read again when reading again would not help", () => {
-            expect(
-                kindAfter([opened(moveContext({ registrationMovable: false })), { type: "reload" }])
-            ).toBe("cannot-move");
+            expect(kindAfter([opened(moveContext(registrationReadOnly)), { type: "reload" }])).toBe(
+                "cannot-move"
+            );
         });
 
         it("keeps the failure when the context cannot be read, and reads again on reload", () => {
@@ -209,7 +195,7 @@ describe("moveModalReducer", () => {
         });
 
         it("reads again from the destinations, for another program whose read did not add up", () => {
-            const context = moveContext({ notMovable: [{ program: mh, reason: "read-mismatch" }] });
+            const context = moveContext(partlyRead(mh));
 
             expect(run([opened(context), chooseCurrent, { type: "reload" }])).toEqual({
                 kind: "loading",
@@ -217,7 +203,7 @@ describe("moveModalReducer", () => {
         });
 
         it("never asks to move a program that cannot move", () => {
-            const context = moveContext({ notMovable: [{ program: mh, reason: "no-data-write" }] });
+            const context = moveContext(withAccess(mh, readOnly));
             const state = run([opened(context), chooseCurrent, chooseMh, { type: "review" }]);
 
             expect(state.kind === "previewing" && [...state.request.others]).toEqual([]);
@@ -225,7 +211,7 @@ describe("moveModalReducer", () => {
     });
 
     describe("restoring an interrupted move", () => {
-        const interrupted = opened(moveContext({ interrupted: true }));
+        const interrupted = opened(moveContext(interruptedMove));
 
         it("reads the patient again when the restore leaves nothing pending", () => {
             expect([

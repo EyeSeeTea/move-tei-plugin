@@ -12,7 +12,7 @@ const destination = "TestDestina";
 export class MoveTestRepository implements MoveRepository {
     async getContext(teiId: Id): Promise<MoveContext> {
         return {
-            trackedEntity: { id: teiId, orgUnit: origin },
+            trackedEntity: { id: teiId, orgUnit: origin, writable: true },
             enrollments: [
                 {
                     id: "TestEnrollm",
@@ -26,10 +26,16 @@ export class MoveTestRepository implements MoveRepository {
                             occurredAt: "2026-11-02T00:00:00.000",
                         },
                     ],
+                    allEventsRead: true,
                 },
             ],
             programs: [
-                { id: "TestProgram", name: "Test program", orgUnits: [origin, destination] },
+                {
+                    id: "TestProgram",
+                    name: "Test program",
+                    orgUnits: [origin, destination],
+                    access: { dataRead: true, dataWrite: true },
+                },
             ],
             orgUnits: [
                 { id: origin, name: "Test origin", path: `/${testCaptureRoot}/${origin}` },
@@ -39,9 +45,7 @@ export class MoveTestRepository implements MoveRepository {
                     path: `/${testCaptureRoot}/${destination}`,
                 },
             ],
-            interrupted: false,
-            notMovable: [],
-            registrationMovable: true,
+            pendingMove: undefined,
         };
     }
 

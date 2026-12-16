@@ -7,7 +7,7 @@ import { fakeMoveRepository } from "./fakeMoveRepository";
 
 describe("GetMoveContextUseCase", () => {
     it("returns the context the repository reads", async () => {
-        const interrupted = context({ interrupted: true });
+        const interrupted = context({ pendingMove: { idle: true, unfinishedWork: true } });
 
         expect(
             await new GetMoveContextUseCase(fakeMoveRepository({ context: interrupted })).execute(

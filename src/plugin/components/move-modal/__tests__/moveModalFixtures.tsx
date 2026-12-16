@@ -2,7 +2,7 @@ import { CustomDataProvider } from "@dhis2/app-runtime";
 import React from "react";
 import { CompositionRoot, getTestCompositionRoot } from "../../../../CompositionRoot";
 import { MoveContext } from "../../../../domain/entities/MoveContext";
-import { OrgUnit } from "../../../../domain/entities/Tracker";
+import { OrgUnit, ProgramAccess } from "../../../../domain/entities/Tracker";
 import { MoveRepository } from "../../../../domain/repositories/MoveRepository";
 import { ExecuteMoveUseCase } from "../../../../domain/usecases/ExecuteMoveUseCase";
 import { GetMoveContextUseCase } from "../../../../domain/usecases/GetMoveContextUseCase";
@@ -56,8 +56,10 @@ export const access = (overrides: Partial<AllowedAccess> = {}): AllowedAccess =>
     ...overrides,
 });
 
+const fullAccess: ProgramAccess = { dataRead: true, dataWrite: true };
+
 export const moveContext = (overrides: Partial<MoveContext> = {}): MoveContext => ({
-    trackedEntity: { id: teiId, orgUnit: ngelehun.id },
+    trackedEntity: { id: teiId, orgUnit: ngelehun.id, writable: true },
     enrollments: [
         {
             id: svEnrollment,
@@ -71,6 +73,7 @@ export const moveContext = (overrides: Partial<MoveContext> = {}): MoveContext =
                     occurredAt: "2026-11-02T00:00:00.000",
                 },
             ],
+            allEventsRead: true,
         },
         {
             id: "EnrollMH001",
@@ -90,18 +93,58 @@ export const moveContext = (overrides: Partial<MoveContext> = {}): MoveContext =
                     occurredAt: undefined,
                 },
             ],
+            allEventsRead: true,
         },
     ],
     programs: [
-        { id: sv, name: "Sexual Violence", orgUnits: [ngelehun.id, njandama.id, outsideScope.id] },
-        { id: mh, name: "Mental Health", orgUnits: [mhUnit.id, mhDestination.id] },
+        {
+            id: sv,
+            name: "Sexual Violence",
+            orgUnits: [ngelehun.id, njandama.id, outsideScope.id],
+            access: fullAccess,
+        },
+        {
+            id: mh,
+            name: "Mental Health",
+            orgUnits: [mhUnit.id, mhDestination.id],
+            access: fullAccess,
+        },
     ],
     orgUnits: [ngelehun, njandama, outsideScope, mhUnit, mhDestination],
-    interrupted: false,
-    notMovable: [],
-    registrationMovable: true,
+    pendingMove: undefined,
     ...overrides,
 });
+
+export const readOnly: ProgramAccess = { dataRead: true, dataWrite: false };
+export const noAccess: ProgramAccess = { dataRead: false, dataWrite: false };
+
+export const withAccess = (
+    program: string,
+    access: ProgramAccess
+): Pick<MoveContext, "programs"> => ({
+    programs: moveContext().programs.map(candidate =>
+        candidate.id === program ? { ...candidate, access } : candidate
+    ),
+});
+
+export const withoutMetadata = (program: string): Pick<MoveContext, "programs"> => ({
+    programs: moveContext().programs.filter(candidate => candidate.id !== program),
+});
+
+/** The read of the program's events did not add up. */
+export const partlyRead = (program: string): Pick<MoveContext, "enrollments"> => ({
+    enrollments: moveContext().enrollments.map(enrollment =>
+        enrollment.program === program ? { ...enrollment, allEventsRead: false } : enrollment
+    ),
+});
+
+export const registrationReadOnly: Pick<MoveContext, "trackedEntity"> = {
+    trackedEntity: { id: teiId, orgUnit: ngelehun.id, writable: false },
+};
+
+export const interruptedMove: Pick<MoveContext, "pendingMove"> = {
+    pendingMove: { idle: true, unfinishedWork: true },
+};
 
 export const singleProgramContext = (overrides: Partial<MoveContext> = {}): MoveContext => {
     const context = moveContext();

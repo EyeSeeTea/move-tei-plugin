@@ -1,7 +1,6 @@
-import { MoveContext, NotMovableProgram } from "../../domain/entities/MoveContext";
-import { NotMovableReason } from "../../domain/entities/MoveProblem";
+import { MoveContext } from "../../domain/entities/MoveContext";
 import { Id, OrgUnitId, ProgramId } from "../../domain/entities/Ref";
-import { OrgUnit } from "../../domain/entities/Tracker";
+import { OrgUnit, ProgramAccess } from "../../domain/entities/Tracker";
 import { D2OrgUnit, D2Program, TrackerRead } from "./D2Tracker";
 import { hasPendingWork, isIdle, PendingRecord, pendingWorkOf } from "./PendingRecord";
 
@@ -22,19 +21,11 @@ export type ContextSources = Readonly<{
     now: Date;
 }>;
 
-const notMovableReason = (
-    program: D2Program | undefined,
-    incomplete: boolean
-): NotMovableReason | undefined => {
-    // An inaccessible stage hides its events from the read and from pager.total alike (T24), so it
-    // goes first: reading again would not help.
-    if (!program) return "no-program-metadata";
-    if (program.programStages.some(stage => !stage.access.data.read)) return "no-stage-access";
-    if (!program.access.data.write || program.programStages.some(stage => !stage.access.data.write))
-        return "no-data-write";
-    if (incomplete) return "read-mismatch";
-    return undefined;
-};
+const accessOf = (program: D2Program): ProgramAccess => ({
+    dataRead: program.programStages.every(stage => stage.access.data.read),
+    dataWrite:
+        program.access.data.write && program.programStages.every(stage => stage.access.data.write),
+});
 
 const programOrgUnits = (programs: ReadonlyArray<D2Program>): ReadonlyArray<D2OrgUnit> =>
     programs.flatMap(program => program.organisationUnits);
@@ -81,19 +72,11 @@ export const toMoveContext = (sources: ContextSources): MoveContext => {
         return program ? [program] : [];
     });
 
-    const notMovable: ReadonlyArray<NotMovableProgram> = enrolledPrograms.flatMap(programId => {
-        const incomplete = read.enrollments.some(
-            enrollment =>
-                enrollment.program === programId && incompleteEnrollments.has(enrollment.enrollment)
-        );
-        const reason = notMovableReason(programById.get(programId), incomplete);
-        return reason ? [{ program: programId, reason }] : [];
-    });
-
     return {
         trackedEntity: {
             id: read.trackedEntity.trackedEntity,
             orgUnit: read.trackedEntity.orgUnit,
+            writable: sources.registrationWritable,
         },
         enrollments: read.enrollments.map(enrollment => ({
             id: enrollment.enrollment,
@@ -107,21 +90,21 @@ export const toMoveContext = (sources: ContextSources): MoveContext => {
                     stageName: stageNames.get(event.programStage) ?? event.programStage,
                     occurredAt: event.occurredAt,
                 })),
+            allEventsRead: !incompleteEnrollments.has(enrollment.enrollment),
         })),
         programs: enrolledMetadata.map(program => ({
             id: program.id,
             name: program.displayName,
             orgUnits: program.organisationUnits.map(orgUnit => orgUnit.id),
+            access: accessOf(program),
         })),
         orgUnits: toOrgUnits([
             ...programOrgUnits(enrolledMetadata),
             ...sources.orgUnitsOutsidePrograms,
         ]),
-        interrupted:
-            pending !== undefined &&
-            isIdle(pending, now) &&
-            hasPendingWork(pendingWorkOf(pending, read)),
-        notMovable,
-        registrationMovable: sources.registrationWritable,
+        pendingMove: pending && {
+            idle: isIdle(pending, now),
+            unfinishedWork: hasPendingWork(pendingWorkOf(pending, read)),
+        },
     };
 };

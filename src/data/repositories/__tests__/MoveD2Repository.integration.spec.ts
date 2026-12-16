@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { isInterrupted } from "../../../domain/entities/MoveContext";
 import { ExecuteMoveUseCase } from "../../../domain/usecases/ExecuteMoveUseCase";
 import { GetMoveContextUseCase } from "../../../domain/usecases/GetMoveContextUseCase";
 import { PreviewMoveUseCase } from "../../../domain/usecases/PreviewMoveUseCase";
@@ -135,7 +136,7 @@ describe.skipIf(missing.length > 0)(
                 true,
                 [keptNote],
             ]);
-            expect((await move.getContext.execute(teiId)).interrupted).toBe(false);
+            expect(isInterrupted(await move.getContext.execute(teiId))).toBe(false);
         });
 
         it("moves a completed event of a blocking stage and leaves it completed with its completedAt (E1326)", async () => {

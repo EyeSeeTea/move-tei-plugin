@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { abandonedAfterMs, PendingRecord } from "../../mappers/PendingRecord";
 import readT20 from "../../mappers/__tests__/fixtures/read-T20.json";
 import readT28 from "../../mappers/__tests__/fixtures/read-T28.json";
+import { isInterrupted, notMovablePrograms } from "../../../domain/entities/MoveContext";
 import { MovePlan } from "../../../domain/entities/MovePlan";
 import {
     parseEnrollment,
@@ -87,7 +88,10 @@ describe("MoveD2Repository", () => {
 
             const context = await repository.getContext(teiId);
 
-            expect([context.enrollments[0]?.events.length, context.notMovable]).toEqual([123, []]);
+            expect([context.enrollments[0]?.events.length, notMovablePrograms(context)]).toEqual([
+                123,
+                [],
+            ]);
         });
 
         it("names the registration and enrollment org units that no program is assigned to", async () => {
@@ -133,7 +137,7 @@ describe("MoveD2Repository", () => {
                 },
             });
 
-            expect((await repository.getContext(teiId)).interrupted).toBe(true);
+            expect(isInterrupted(await repository.getContext(teiId))).toBe(true);
         });
     });
 
@@ -678,7 +682,7 @@ describe("MoveD2Repository", () => {
             });
             const redirected = { ...planM, moves: mapMoves(planM, otherDestination) };
             expect((await redirect.repository.apply(redirected)).kind).toBe("rejected");
-            expect((await redirect.repository.getContext(teiId)).interrupted).toBe(true);
+            expect(isInterrupted(await redirect.repository.getContext(teiId))).toBe(true);
 
             const last = setup({
                 read: current(redirect.state),
@@ -854,7 +858,7 @@ describe("MoveD2Repository", () => {
             ],
         });
 
-        expect((await repository.getContext(teiId)).notMovable).toEqual([
+        expect(notMovablePrograms(await repository.getContext(teiId))).toEqual([
             { program: programA, reason: "read-mismatch" },
         ]);
     });
@@ -1058,7 +1062,7 @@ describe("MoveD2Repository", () => {
                 pending: { key: pendingKey, value: plannedButNotMoved },
             });
 
-            expect((await repository.getContext(teiId)).interrupted).toBe(false);
+            expect(isInterrupted(await repository.getContext(teiId))).toBe(false);
             expect(await repository.restore(teiId)).toEqual([]);
             expect([ownershipRequests, state.owners.get(programA)]).toEqual([[], transferredOwner]);
         });
@@ -1114,7 +1118,7 @@ describe("MoveD2Repository", () => {
             const pluginErrors = captureConsoleErrors();
             const { repository } = setup({ pending: unreadable });
 
-            expect((await repository.getContext(teiId)).interrupted).toBe(false);
+            expect(isInterrupted(await repository.getContext(teiId))).toBe(false);
             expect(pluginErrors().map(([message]) => message)).toEqual([recordUnreadable]);
         });
 

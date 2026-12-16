@@ -67,7 +67,7 @@ describe("toMoveContext", () => {
         const context = toMoveContext(sources());
 
         expect(context).toEqual({
-            trackedEntity: { id: "VJEoKdPzaog", orgUnit: "DiszpKrYNg8" },
+            trackedEntity: { id: "VJEoKdPzaog", orgUnit: "DiszpKrYNg8", writable: true },
             enrollments: [
                 {
                     id: enrollmentT20,
@@ -93,6 +93,7 @@ describe("toMoveContext", () => {
                             occurredAt: "2026-09-01T00:00:00.000",
                         },
                     ],
+                    allEventsRead: true,
                 },
             ],
             programs: [
@@ -100,12 +101,11 @@ describe("toMoveContext", () => {
                     id: programA,
                     name: "MT Move Program A",
                     orgUnits: ["g8upMTyEZGZ", "DiszpKrYNg8"],
+                    access: { dataRead: true, dataWrite: true },
                 },
             ],
             orgUnits: [njandama, ngelehun],
-            interrupted: false,
-            notMovable: [],
-            registrationMovable: true,
+            pendingMove: undefined,
         });
     });
 
@@ -154,120 +154,97 @@ describe("toMoveContext", () => {
         ]);
     });
 
-    describe("flags a program as not movable", () => {
-        it("when the read count does not match the server total", () => {
-            const counts = [{ enrollment: enrollmentT20, read: 3, foreign: 0, total: 4 }];
+    describe("reports whether each enrollment's events were all read", () => {
+        const allEventsRead = (eventCounts: ReadonlyArray<EventCount>) =>
+            toMoveContext(sources({ eventCounts })).enrollments.map(e => e.allEventsRead);
 
-            expect(toMoveContext(sources({ eventCounts: counts })).notMovable).toEqual([
-                { program: programA, reason: "read-mismatch" },
-            ]);
+        it("not when the read count does not match the server total", () => {
+            expect(
+                allEventsRead([{ enrollment: enrollmentT20, read: 3, foreign: 0, total: 4 }])
+            ).toEqual([false]);
         });
 
-        it("when the server returned events of another enrollment (T21)", () => {
-            const counts = [{ enrollment: enrollmentT20, read: 3, foreign: 1, total: 3 }];
-
-            expect(toMoveContext(sources({ eventCounts: counts })).notMovable).toEqual([
-                { program: programA, reason: "read-mismatch" },
-            ]);
+        it("not when the server returned events of another enrollment (T21)", () => {
+            expect(
+                allEventsRead([{ enrollment: enrollmentT20, read: 3, foreign: 1, total: 3 }])
+            ).toEqual([false]);
         });
+    });
 
-        it("when the user lacks data access to a stage, even if the counts match (T24)", () => {
-            const hidden = withProgram(programA, program => ({
+    describe("reports the user's data access across the program and its stages", () => {
+        const accessOf = (programs: ReadonlyArray<D2Program>) =>
+            toMoveContext(sources({ programs })).programs.map(program => program.access);
+        const stagesWith = (data: { read: boolean; write: boolean }, programWrite = true) =>
+            withProgram(programA, program => ({
                 ...program,
+                access: { data: { read: true, write: programWrite } },
                 programStages: program.programStages.map(stage => ({
                     ...stage,
-                    access: { data: { read: false, write: false } },
+                    access: { data },
                 })),
             }));
 
-            expect(toMoveContext(sources({ programs: hidden })).notMovable).toEqual([
-                { program: programA, reason: "no-stage-access" },
+        it("without read when a stage cannot be read (T24)", () => {
+            expect(accessOf(stagesWith({ read: false, write: false }))).toEqual([
+                { dataRead: false, dataWrite: false },
             ]);
         });
 
-        it("as no-stage-access rather than read-mismatch when both apply, since reading again would not help", () => {
-            const hidden = withProgram(programA, program => ({
-                ...program,
-                programStages: program.programStages.map(stage => ({
-                    ...stage,
-                    access: { data: { read: false, write: false } },
-                })),
-            }));
-            const counts = [{ enrollment: enrollmentT20, read: 3, foreign: 0, total: 4 }];
-
-            expect(
-                toMoveContext(sources({ programs: hidden, eventCounts: counts })).notMovable
-            ).toEqual([{ program: programA, reason: "no-stage-access" }]);
-        });
-
-        it("when the program's metadata did not come back, which reading again would not fix", () => {
-            const withoutA = programs.filter(program => program.id !== programA);
-            const counts = [{ enrollment: enrollmentT20, read: 3, foreign: 0, total: 4 }];
-
-            expect(
-                toMoveContext(sources({ programs: withoutA, eventCounts: counts })).notMovable
-            ).toEqual([{ program: programA, reason: "no-program-metadata" }]);
-        });
-
-        it("when the user can read the program data but not write it (T25a)", () => {
+        it("without write when the program can be read but not written (T25a)", () => {
             const readOnly = withProgram(programA, program => ({
                 ...program,
                 access: { data: { read: true, write: false } },
             }));
 
-            expect(toMoveContext(sources({ programs: readOnly })).notMovable).toEqual([
-                { program: programA, reason: "no-data-write" },
-            ]);
+            expect(accessOf(readOnly)).toEqual([{ dataRead: true, dataWrite: false }]);
         });
 
-        describe("as no-data-write when every stage can be read but one cannot be written", () => {
-            const readOnlyStages = (programWrite: boolean) =>
-                withProgram(programA, program => ({
-                    ...program,
-                    access: { data: { read: true, write: programWrite } },
-                    programStages: program.programStages.map(stage => ({
-                        ...stage,
-                        access: { data: { read: true, write: false } },
-                    })),
-                }));
-
+        describe("without write when every stage can be read but not written", () => {
             it("with the whole program read only, as the Medco group has Sexual Violence in MSF", () => {
-                expect(
-                    toMoveContext(sources({ programs: readOnlyStages(false) })).notMovable
-                ).toEqual([{ program: programA, reason: "no-data-write" }]);
+                expect(accessOf(stagesWith({ read: true, write: false }, false))).toEqual([
+                    { dataRead: true, dataWrite: false },
+                ]);
             });
 
             it("with only the stages read only", () => {
-                expect(
-                    toMoveContext(sources({ programs: readOnlyStages(true) })).notMovable
-                ).toEqual([{ program: programA, reason: "no-data-write" }]);
+                expect(accessOf(stagesWith({ read: true, write: false }))).toEqual([
+                    { dataRead: true, dataWrite: false },
+                ]);
             });
+        });
+
+        it("leaves out a program whose metadata did not come back", () => {
+            const withoutA = programs.filter(program => program.id !== programA);
+
+            expect(accessOf(withoutA)).toEqual([]);
         });
     });
 
     it("passes on whether the registration can be changed (T26)", () => {
-        expect(toMoveContext(sources({ registrationWritable: false })).registrationMovable).toBe(
+        expect(toMoveContext(sources({ registrationWritable: false })).trackedEntity.writable).toBe(
             false
         );
     });
 
-    describe("marks the move as interrupted", () => {
-        it("when an idle record lists an event that is not completed any more", () => {
-            const reopened = pending({
-                locked: [
-                    {
-                        event: "acGOxhe6P5h",
-                        program: programA,
-                        origin: "DiszpKrYNg8",
-                        completedAt: "2026-01-01",
-                    },
-                ],
-            });
+    describe("compares the pending record with the data", () => {
+        const pendingMoveOf = (overrides: Partial<ContextSources>) =>
+            toMoveContext(sources(overrides)).pendingMove;
+        const lockedEvent = (event: string) => ({
+            event,
+            program: programA,
+            origin: "DiszpKrYNg8",
+            completedAt: "2026-01-01",
+        });
+        const reopened = [lockedEvent("acGOxhe6P5h")];
 
-            expect(toMoveContext(sources({ pending: reopened })).interrupted).toBe(true);
+        it("finds work left when an idle record lists an event that is not completed any more", () => {
+            expect(pendingMoveOf({ pending: pending({ locked: reopened }) })).toEqual({
+                idle: true,
+                unfinishedWork: true,
+            });
         });
 
-        it("when an idle record moved a program whose owner stayed behind", () => {
+        it("finds work left when an idle record moved a program whose owner stayed behind", () => {
             const moved: TrackerRead = {
                 ...t20,
                 enrollments: t20.enrollments.map(enrollment => ({
@@ -276,59 +253,41 @@ describe("toMoveContext", () => {
                 })),
             };
 
-            expect(toMoveContext(sources({ read: moved, pending: pending() })).interrupted).toBe(
-                true
-            );
-        });
-    });
-
-    it("marks it as interrupted right away when its run released the record (it ended interrupted)", () => {
-        const released = pending({
-            takenAt: now.toISOString(),
-            releasedAt: now.toISOString(),
-            locked: [
-                {
-                    event: "acGOxhe6P5h",
-                    program: programA,
-                    origin: "DiszpKrYNg8",
-                    completedAt: "2026-01-01",
-                },
-            ],
+            expect(pendingMoveOf({ read: moved, pending: pending() })).toEqual({
+                idle: true,
+                unfinishedWork: true,
+            });
         });
 
-        expect(toMoveContext(sources({ pending: released })).interrupted).toBe(true);
-    });
-
-    describe("does not mark it as interrupted", () => {
-        it("while the record is recent: someone is moving the patient now", () => {
-            const recent = pending({
+        it("treats a record its run released as idle right away (it ended interrupted)", () => {
+            const released = pending({
                 takenAt: now.toISOString(),
-                locked: [
-                    {
-                        event: "acGOxhe6P5h",
-                        program: programA,
-                        origin: "DiszpKrYNg8",
-                        completedAt: "2026-01-01",
-                    },
-                ],
+                releasedAt: now.toISOString(),
+                locked: reopened,
             });
 
-            expect(toMoveContext(sources({ pending: recent })).interrupted).toBe(false);
+            expect(pendingMoveOf({ pending: released })).toEqual({
+                idle: true,
+                unfinishedWork: true,
+            });
         });
 
-        it("when an idle record has nothing left to do", () => {
-            const done = pending({
-                locked: [
-                    {
-                        event: completedT20,
-                        program: programA,
-                        origin: "DiszpKrYNg8",
-                        completedAt: "2026-01-01",
-                    },
-                ],
-            });
+        it("treats a recent record as held: someone is moving the patient now", () => {
+            const recent = pending({ takenAt: now.toISOString(), locked: reopened });
 
-            expect(toMoveContext(sources({ pending: done })).interrupted).toBe(false);
+            expect(pendingMoveOf({ pending: recent })).toEqual({
+                idle: false,
+                unfinishedWork: true,
+            });
+        });
+
+        it("finds no work left when the listed events are completed again", () => {
+            expect(
+                pendingMoveOf({ pending: pending({ locked: [lockedEvent(completedT20)] }) })
+            ).toEqual({
+                idle: true,
+                unfinishedWork: false,
+            });
         });
     });
 });
