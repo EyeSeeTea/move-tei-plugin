@@ -1134,4 +1134,33 @@ describe("MoveD2Repository", () => {
             expect([state.dataStore.has(pendingKey), trackerRequests]).toEqual([false, []]);
         });
     });
+
+    describe("keeps a finished move or restore when deleting the record at the end fails", () => {
+        const releasedAt = (dataStore: ReadonlyMap<string, unknown>) =>
+            (dataStore.get(pendingKey) as PendingRecord).releasedAt;
+
+        it("answers applied and releases the record", async () => {
+            const pluginErrors = captureConsoleErrors();
+            const { repository, state } = setup({ failPendingDelete: true });
+
+            expect(await repository.apply(plan)).toEqual({ kind: "applied" });
+            expect([state.owners.get(programA), releasedAt(state.dataStore)]).toEqual([
+                destination,
+                now.toISOString(),
+            ]);
+            expect(pluginErrors()).toEqual([]);
+        });
+
+        it("answers no problems and releases the record", async () => {
+            const pluginErrors = captureConsoleErrors();
+            const { repository, state } = setup({
+                pending: { key: pendingKey, value: pendingRecord({ takenAt: longAgo }) },
+                failPendingDelete: true,
+            });
+
+            expect(await repository.restore(teiId)).toEqual([]);
+            expect(releasedAt(state.dataStore)).toBe(now.toISOString());
+            expect(pluginErrors()).toEqual([]);
+        });
+    });
 });

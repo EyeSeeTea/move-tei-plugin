@@ -253,7 +253,7 @@ export class MoveD2Repository implements MoveRepository {
                 );
             }
 
-            await this.deletePendingIfOwn(teiId, record.lockId);
+            await this.endPending(teiId, record.lockId);
             return { kind: "applied" };
         } catch (error) {
             return this.endInterrupted(teiId, lock.record, fail(unexpectedProblem(error)));
@@ -277,7 +277,7 @@ export class MoveD2Repository implements MoveRepository {
                 await this.releasePendingIfOwn(teiId, lock.record.lockId);
                 return problems;
             }
-            await this.deletePendingIfOwn(teiId, lock.record.lockId);
+            await this.endPending(teiId, lock.record.lockId);
             return [];
         } catch (error) {
             await this.releasePendingIfOwn(teiId, lock.record.lockId).catch(logRecordError);
@@ -332,12 +332,9 @@ export class MoveD2Repository implements MoveRepository {
         if (!isDefiniteRejection(outcome) || run.changedThisRun)
             return this.endInterrupted(teiId, record, problems);
 
-        const cleanUp = run.inherited
-            ? this.releasePendingIfOwn(teiId, record.lockId)
-            : this.deletePendingIfOwn(teiId, record.lockId).catch(() =>
-                  this.releasePendingIfOwn(teiId, record.lockId)
-              );
-        await cleanUp.catch(logRecordError);
+        await (run.inherited
+            ? this.releasePendingIfOwn(teiId, record.lockId).catch(logRecordError)
+            : this.endPending(teiId, record.lockId));
         return { kind: "rejected", problems };
     }
 
@@ -685,6 +682,17 @@ export class MoveD2Repository implements MoveRepository {
         const current = await this.readPending(teiId);
         if (current?.lockId !== lockId) return;
         await this.writePending(teiId, { ...current, releasedAt: this.now().toISOString() });
+    }
+
+    /**
+     * Ends a lock whose work is done, never throwing: the tracker data is already where it belongs,
+     * so a failure here must not turn the outcome into an error. A record that cannot be deleted is
+     * released, which a later Restore deletes.
+     */
+    private async endPending(teiId: Id, lockId: Id): Promise<void> {
+        await this.deletePendingIfOwn(teiId, lockId)
+            .catch(() => this.releasePendingIfOwn(teiId, lockId))
+            .catch(logRecordError);
     }
 
     private async deletePendingIfOwn(teiId: Id, lockId: Id): Promise<void> {
