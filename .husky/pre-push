@@ -1,0 +1,3 @@
+yarn typecheck
+# Unit tests only: the integration test needs a DHIS2 instance, which a push must not depend on.
+yarn test --exclude '**/*.integration.spec.ts'

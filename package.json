@@ -11,8 +11,11 @@
         "localize": "d2-app-scripts i18n extract && d2-app-scripts i18n generate",
         "test": "yarn localize && vitest run",
         "test:watch": "yarn localize && vitest",
+        "typecheck": "tsc --noEmit",
         "deploy": "yarn build && d2-app-scripts deploy",
-        "prettify": "prettier --write ."
+        "prettify": "prettier --write .",
+        "prettify:check": "prettier --check .",
+        "postinstall": "husky"
     },
     "dependencies": {
         "@dhis2/app-runtime": "^3.17.3",
@@ -31,6 +34,7 @@
         "@types/node": "^26.1.1",
         "@types/react": "^19.2.17",
         "@types/react-dom": "^19.2.3",
+        "husky": "^9.1.7",
         "jsdom": "31.0.1",
         "prettier": "^3.10.3",
         "typescript": "^5.4.5",

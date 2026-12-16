@@ -7714,6 +7714,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"husky@npm:^9.1.7":
+  version: 9.1.7
+  resolution: "husky@npm:9.1.7"
+  bin:
+    husky: bin.js
+  checksum: 10c0/35bb110a71086c48906aa7cd3ed4913fb913823715359d65e32e0b964cb1e255593b0ae8014a5005c66a68e6fa66c38dcfa8056dbbdfb8b0187c0ffe7ee3a58f
+  languageName: node
+  linkType: hard
+
 "i18next-conv@npm:^9":
   version: 9.2.1
   resolution: "i18next-conv@npm:9.2.1"
@@ -10074,6 +10083,7 @@ __metadata:
     "@types/node": "npm:^26.1.1"
     "@types/react": "npm:^19.2.17"
     "@types/react-dom": "npm:^19.2.3"
+    husky: "npm:^9.1.7"
     jsdom: "npm:31.0.1"
     prettier: "npm:^3.10.3"
     purify-ts: "npm:^2.1.4"

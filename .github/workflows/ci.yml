@@ -1,0 +1,25 @@
+name: CI
+
+on:
+    push:
+        branches: [main, development]
+    pull_request:
+
+jobs:
+    # EyeSeeTea's shared checks: unit tests and tsc, CodeQL (public repos), bundle size and
+    # Dependency-Track (when DTRACK_API_KEY is set).
+    shared:
+        uses: EyeSeeTea/github-workflows/.github/workflows/master.yml@master
+        secrets: inherit
+
+    format:
+        name: Format
+        runs-on: general-runner
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version-file: ".nvmrc"
+            - run: corepack enable
+            - run: yarn install --immutable
+            - run: yarn prettify:check

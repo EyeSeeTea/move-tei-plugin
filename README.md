@@ -53,6 +53,18 @@ In _Datastore Management_, click _New namespace_, type `ocba-move-tei` under _Na
 
 <img width="397" height="549" alt="image" src="https://github.com/user-attachments/assets/5aef96d7-38b0-4472-9f3a-caf9a564c1b2" />
 
+### Checks
+
+| Command               | What it checks                                          |
+| --------------------- | ------------------------------------------------------- |
+| `yarn typecheck`      | Types, with `tsc --noEmit`.                             |
+| `yarn prettify:check` | Formatting. `yarn prettify` fixes it.                   |
+| `yarn test`           | Unit tests, and the integration test when it is set up. |
+
+`yarn install` installs a git pre-push hook with husky (`.husky/pre-push`). It runs `yarn typecheck` and the unit tests, and stops the push if either fails. It skips the integration test, so a push does not depend on a DHIS2 instance. To push without the checks, use `git push --no-verify`.
+
+The CI workflow (`.github/workflows/ci.yml`) runs on every pull request, and on pushes to `main` and `development`. It reuses EyeSeeTea's shared workflow, which runs `yarn test`, `tsc`, CodeQL on public repositories, a bundle size check and Dependency-Track. It also runs `yarn prettify:check`.
+
 ### Tests
 
 ```shell
