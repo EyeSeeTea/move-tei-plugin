@@ -1,0 +1,144 @@
+{
+    "programs": [
+        {
+            "access": {
+                "data": {
+                    "read": true,
+                    "write": true
+                }
+            },
+            "displayName": "MT Move Program A",
+            "id": "MTprogramA1",
+            "organisationUnits": [
+                {
+                    "displayName": "Njandama MCHP",
+                    "id": "g8upMTyEZGZ",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/g8upMTyEZGZ"
+                },
+                {
+                    "displayName": "Ngelehun CHC",
+                    "id": "DiszpKrYNg8",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/DiszpKrYNg8"
+                }
+            ],
+            "programStages": [
+                {
+                    "access": {
+                        "data": {
+                            "read": true,
+                            "write": true
+                        }
+                    },
+                    "blockEntryForm": false,
+                    "displayName": "MT Move Stage A",
+                    "id": "MTstageA001"
+                }
+            ]
+        },
+        {
+            "access": {
+                "data": {
+                    "read": true,
+                    "write": true
+                }
+            },
+            "displayName": "MT Move Program B",
+            "id": "MTprogramB1",
+            "organisationUnits": [
+                {
+                    "displayName": "Njandama MCHP",
+                    "id": "g8upMTyEZGZ",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/g8upMTyEZGZ"
+                },
+                {
+                    "displayName": "Ngelehun CHC",
+                    "id": "DiszpKrYNg8",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/DiszpKrYNg8"
+                }
+            ],
+            "programStages": [
+                {
+                    "access": {
+                        "data": {
+                            "read": true,
+                            "write": true
+                        }
+                    },
+                    "blockEntryForm": false,
+                    "displayName": "MT Move Stage B",
+                    "id": "MTstageB001"
+                }
+            ]
+        },
+        {
+            "access": {
+                "data": {
+                    "read": true,
+                    "write": true
+                }
+            },
+            "displayName": "MT Move Program Block",
+            "id": "MTprogramK1",
+            "organisationUnits": [
+                {
+                    "displayName": "Njandama MCHP",
+                    "id": "g8upMTyEZGZ",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/g8upMTyEZGZ"
+                },
+                {
+                    "displayName": "Ngelehun CHC",
+                    "id": "DiszpKrYNg8",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/DiszpKrYNg8"
+                }
+            ],
+            "programStages": [
+                {
+                    "access": {
+                        "data": {
+                            "read": true,
+                            "write": true
+                        }
+                    },
+                    "blockEntryForm": true,
+                    "displayName": "MT Move Stage Block",
+                    "id": "MTstageK001"
+                }
+            ]
+        },
+        {
+            "access": {
+                "data": {
+                    "read": true,
+                    "write": true
+                }
+            },
+            "displayName": "MT Move Program Several Enrollments",
+            "id": "MTprogramM1",
+            "organisationUnits": [
+                {
+                    "displayName": "Njandama MCHP",
+                    "id": "g8upMTyEZGZ",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/g8upMTyEZGZ"
+                },
+                {
+                    "displayName": "Ngelehun CHC",
+                    "id": "DiszpKrYNg8",
+                    "path": "/ImspTQPwCqd/O6uvpzGd5pu/YuQRtpLP10I/DiszpKrYNg8"
+                }
+            ],
+            "programStages": [
+                {
+                    "access": {
+                        "data": {
+                            "read": true,
+                            "write": true
+                        }
+                    },
+                    "blockEntryForm": false,
+                    "displayName": "MT Move Stage Several Enrollments",
+                    "id": "MTstageM001"
+                }
+            ]
+        }
+    ]
+}

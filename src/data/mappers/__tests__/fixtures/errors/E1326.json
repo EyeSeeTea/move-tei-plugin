@@ -1,0 +1,28 @@
+{
+    "request": {
+        "path": "tracker?async=false&atomicMode=ALL&importStrategy=UPDATE&importMode=VALIDATE",
+        "status": 409
+    },
+    "response": {
+        "stats": {
+            "created": 0,
+            "deleted": 0,
+            "ignored": 3,
+            "total": 3,
+            "updated": 0
+        },
+        "status": "ERROR",
+        "validationReport": {
+            "errorReports": [
+                {
+                    "args": ["Cd7yuHZ8jmp"],
+                    "errorCode": "E1326",
+                    "message": "Event `Cd7yuHZ8jmp` is completed and its ProgramStage blocks the entry form after completion. Reopen the Event before updating.",
+                    "trackerType": "EVENT",
+                    "uid": "Cd7yuHZ8jmp"
+                }
+            ],
+            "warningReports": []
+        }
+    }
+}
