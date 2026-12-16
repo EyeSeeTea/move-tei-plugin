@@ -1,0 +1,15 @@
+{
+    "name": "OCBA Move TEI",
+    "created": "2026-12-15T22:23:23.259",
+    "lastUpdated": "2026-12-15T22:23:23.456",
+    "translations": [],
+    "authorities": [
+        "F_EDIT_EXPIRED",
+        "M_OCBA_Move_TEI",
+        "M_dhis-web-capture",
+        "F_UNCOMPLETE_EVENT",
+        "F_TRACKED_ENTITY_UPDATE"
+    ],
+    "restrictions": [],
+    "id": "IzRwb7Br124"
+}

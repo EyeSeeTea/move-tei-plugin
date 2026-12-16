@@ -1,0 +1,30 @@
+node_modules
+.d2
+src/locales
+build
+
+# Yarn
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+scripts/.chrome-profile
+scripts/plugin-loaded.png
+scripts/spike-modal-open.png
+scripts/spike-modal-closed.png
+scripts/access-*.png
+scripts/move-modal-*.png
+
+# Python
+__pycache__/
+
+# Evidence from .claude/skills/verify
+.verify-evidence/
+scripts/capture-navigation-*.png
+scripts/missing-anchor-*.png
+scripts/language-es-*.png
+scripts/remote-*.png
+scripts/*.webm
+scripts/*.mp4
+.claude
+*.Identifier

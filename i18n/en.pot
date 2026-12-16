@@ -1,0 +1,420 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: i18next-conv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1)\n"
+"POT-Creation-Date: 2026-12-15T18:51:59.757Z\n"
+"PO-Revision-Date: 2026-12-15T18:51:59.758Z\n"
+
+msgid "Move"
+msgstr "Move"
+
+msgid "The registering unit will change to {{orgUnit}}."
+msgstr "The registering unit will change to {{orgUnit}}."
+
+msgid "Search organisation units"
+msgstr "Search organisation units"
+
+msgid ""
+"{{matches}} organisation units match. Open the tree or keep typing to "
+"narrow it down."
+msgstr ""
+"{{matches}} organisation units match. Open the tree or keep typing to "
+"narrow it down."
+
+msgid "No organisation unit matches \"{{search}}\"."
+msgstr "No organisation unit matches \"{{search}}\"."
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Back"
+msgstr "Back"
+
+msgid "Reload"
+msgstr "Reload"
+
+msgid "Retry"
+msgstr "Retry"
+
+msgid "Move record"
+msgstr "Move record"
+
+msgid "Reading the record…"
+msgstr "Reading the record…"
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "The record could not be read"
+msgstr "The record could not be read"
+
+msgid "You cannot move this record"
+msgstr "You cannot move this record"
+
+msgid "The record changed while it was being read"
+msgstr "The record changed while it was being read"
+
+msgid "Reload it to continue. Nothing has been changed."
+msgstr "Reload it to continue. Nothing has been changed."
+
+msgid "Next"
+msgstr "Next"
+
+msgid "Preview"
+msgstr "Preview"
+
+msgid "Record moved. Reloading the enrollment at the destination…"
+msgstr "Record moved. Reloading the enrollment at the destination…"
+
+msgid "Moving the record to {{orgUnit}}. Do not close this window."
+msgstr "Moving the record to {{orgUnit}}. Do not close this window."
+
+msgid "Moving record"
+msgstr "Moving record"
+
+msgid "Moving…"
+msgstr "Moving…"
+
+msgid "The move did not finish"
+msgstr "The move did not finish"
+
+msgid "The move was not done. Nothing has been changed."
+msgstr "The move was not done. Nothing has been changed."
+
+msgid ""
+"Retrying is safe. The data is read again and nothing is duplicated or "
+"overwritten."
+msgstr ""
+"Retrying is safe. The data is read again and nothing is duplicated or "
+"overwritten."
+
+msgid "Record moved"
+msgstr "Record moved"
+
+msgid "The page could not be reloaded"
+msgstr "The page could not be reloaded"
+
+msgid ""
+"The record was moved to {{orgUnit}}. Reload the page to see the enrollment "
+"there."
+msgstr ""
+"The record was moved to {{orgUnit}}. Reload the page to see the enrollment "
+"there."
+
+msgid "A previous move of this record did not finish"
+msgstr "A previous move of this record did not finish"
+
+msgid "Move the record again to finish it, or restore it as it is now."
+msgstr "Move the record again to finish it, or restore it as it is now."
+
+msgid "Restore"
+msgstr "Restore"
+
+msgid "Moving the {{program}} enrollment from {{origins}} to"
+msgstr "Moving the {{program}} enrollment from {{origins}} to"
+
+msgid "Moving the {{program}} enrollments from {{origins}} to"
+msgstr "Moving the {{program}} enrollments from {{origins}} to"
+
+msgid "There is nowhere to move this record"
+msgstr "There is nowhere to move this record"
+
+msgid ""
+"{{program}} is not assigned to any other organisation unit in your capture "
+"scope."
+msgstr ""
+"{{program}} is not assigned to any other organisation unit in your capture "
+"scope."
+
+msgid ""
+"Checking that the enrollments and events can be moved… Nothing has been "
+"moved yet."
+msgstr ""
+"Checking that the enrollments and events can be moved… Nothing has been "
+"moved yet."
+
+msgid "The move cannot be done. Nothing has been changed."
+msgstr "The move cannot be done. Nothing has been changed."
+
+msgid "The enrollments and events could not be checked. Nothing has been moved."
+msgstr "The enrollments and events could not be checked. Nothing has been moved."
+
+msgid "Do not move"
+msgstr "Do not move"
+
+msgid "Other programs"
+msgstr "Other programs"
+
+msgid ""
+"This record is also enrolled in 1 other program. Each service has its own "
+"organisation units, so choose a destination for it or leave it where it is."
+msgstr ""
+"This record is also enrolled in 1 other program. Each service has its own "
+"organisation units, so choose a destination for it or leave it where it is."
+
+msgid ""
+"This record is also enrolled in {{programs}} other programs. Each service "
+"has its own organisation units, so choose a destination for each one or "
+"leave it where it is."
+msgstr ""
+"This record is also enrolled in {{programs}} other programs. Each service "
+"has its own organisation units, so choose a destination for each one or "
+"leave it where it is."
+
+msgid "{{enrollments}} · {{events}} · at {{origin}}"
+msgstr "{{enrollments}} · {{events}} · at {{origin}}"
+
+msgid "1 enrollment"
+msgstr "1 enrollment"
+
+msgid "{{enrollments}} enrollments"
+msgstr "{{enrollments}} enrollments"
+
+msgid "1 event"
+msgstr "1 event"
+
+msgid "{{events}} events"
+msgstr "{{events}} events"
+
+msgid "Cannot be moved. {{reason}} It will stay at {{origin}}."
+msgstr "Cannot be moved. {{reason}} It will stay at {{origin}}."
+
+msgid "Registering unit"
+msgstr "Registering unit"
+
+msgid "Program"
+msgstr "Program"
+
+msgid "From"
+msgstr "From"
+
+msgid "To"
+msgstr "To"
+
+msgid "Enrollments"
+msgstr "Enrollments"
+
+msgid "Events"
+msgstr "Events"
+
+msgid "Every event of each enrollment is moved, whatever its status."
+msgstr "Every event of each enrollment is moved, whatever its status."
+
+msgid "Event"
+msgstr "Event"
+
+msgid "Reason"
+msgstr "Reason"
+
+msgid "({{here}} of {{total}} enrollments here)"
+msgstr "({{here}} of {{total}} enrollments here)"
+
+msgid "(current)"
+msgstr "(current)"
+
+msgid "Expired period"
+msgstr "Expired period"
+
+msgid "Completed too long ago"
+msgstr "Completed too long ago"
+
+msgid "Completed, form locked"
+msgstr "Completed, form locked"
+
+msgid ""
+"Your role can view {{program}} data but cannot change it. Ask your "
+"administrator for data write access to this program."
+msgstr ""
+"Your role can view {{program}} data but cannot change it. Ask your "
+"administrator for data write access to this program."
+
+msgid ""
+"Your role has no data access to one of the {{program}} stages, so its "
+"events would stay behind. Ask your administrator for data access to every "
+"stage of this program."
+msgstr ""
+"Your role has no data access to one of the {{program}} stages, so its "
+"events would stay behind. Ask your administrator for data access to every "
+"stage of this program."
+
+msgid "The {{program}} data changed while it was being read. Reload it to continue."
+msgstr "The {{program}} data changed while it was being read. Reload it to continue."
+
+msgid ""
+"The {{program}} program could not be read with your role, so its records "
+"cannot move. Ask your administrator for metadata read access to this "
+"program."
+msgstr ""
+"The {{program}} program could not be read with your role, so its records "
+"cannot move. Ask your administrator for metadata read access to this "
+"program."
+
+msgid "1 record is not at the destination yet"
+msgstr "1 record is not at the destination yet"
+
+msgid "{{records}} records are not at the destination yet"
+msgstr "{{records}} records are not at the destination yet"
+
+msgid ""
+"{{program}} is not assigned to {{orgUnit}}. Choose another destination for "
+"this program."
+msgstr ""
+"{{program}} is not assigned to {{orgUnit}}. Choose another destination for "
+"this program."
+
+msgid ""
+"Your role cannot write data in {{orgUnit}}. Choose another destination, or "
+"ask your administrator to add it to your data capture organisation units."
+msgstr ""
+"Your role cannot write data in {{orgUnit}}. Choose another destination, or "
+"ask your administrator to add it to your data capture organisation units."
+
+msgid ""
+"Your role cannot change this record. Ask your administrator for data write "
+"access to its tracked entity type."
+msgstr ""
+"Your role cannot change this record. Ask your administrator for data write "
+"access to its tracked entity type."
+
+msgid ""
+"You can no longer see the {{program}} enrollment. Reload to read the record "
+"again."
+msgstr ""
+"You can no longer see the {{program}} enrollment. Reload to read the record "
+"again."
+
+msgid "Ownership could not be transferred for {{program}}."
+msgstr "Ownership could not be transferred for {{program}}."
+
+msgid ""
+"Another coordinator is moving this record. Nothing has been changed. Try "
+"again in a few minutes."
+msgstr ""
+"Another coordinator is moving this record. Nothing has been changed. Try "
+"again in a few minutes."
+
+msgid "{{message}} ({{code}})."
+msgstr "{{message}} ({{code}})."
+
+msgid ""
+"Your role already has the {{authority}} authority, so this is not a "
+"permissions problem. Report it to your administrator."
+msgstr ""
+"Your role already has the {{authority}} authority, so this is not a "
+"permissions problem. Report it to your administrator."
+
+msgid ""
+"The role used for \"{{move}}\" needs the {{authority}} authority. Contact "
+"your administrator."
+msgstr ""
+"The role used for \"{{move}}\" needs the {{authority}} authority. Contact "
+"your administrator."
+
+msgid "1 event is in closed periods (expired period or completed too long ago)."
+msgstr "1 event is in closed periods (expired period or completed too long ago)."
+
+msgid ""
+"{{events}} events are in closed periods (expired period or completed too "
+"long ago)."
+msgstr ""
+"{{events}} events are in closed periods (expired period or completed too "
+"long ago)."
+
+msgid ""
+"1 completed event must be reopened to be moved, because the stage locks the "
+"form after completion."
+msgstr ""
+"1 completed event must be reopened to be moved, because the stage locks the "
+"form after completion."
+
+msgid ""
+"{{events}} completed events must be reopened to be moved, because the stage "
+"locks the form after completion."
+msgstr ""
+"{{events}} completed events must be reopened to be moved, because the stage "
+"locks the form after completion."
+
+msgid ""
+"1 completed event cannot be completed again as it is. The stage locks the "
+"form after completion, so moving it means reopening and completing it "
+"again, and DHIS2 refuses to complete it with its current data (see the "
+"reason). Fix the data in Capture or ask your administrator."
+msgstr ""
+"1 completed event cannot be completed again as it is. The stage locks the "
+"form after completion, so moving it means reopening and completing it "
+"again, and DHIS2 refuses to complete it with its current data (see the "
+"reason). Fix the data in Capture or ask your administrator."
+
+msgid ""
+"{{events}} completed events cannot be completed again as they are. The "
+"stage locks the form after completion, so moving them means reopening and "
+"completing them again, and DHIS2 refuses to complete them with their "
+"current data (see the reasons). Fix the data in Capture or ask your "
+"administrator."
+msgstr ""
+"{{events}} completed events cannot be completed again as they are. The "
+"stage locks the form after completion, so moving them means reopening and "
+"completing them again, and DHIS2 refuses to complete them with their "
+"current data (see the reasons). Fix the data in Capture or ask your "
+"administrator."
+
+msgid ""
+"1 reopened event cannot be completed again as it is. Restoring the record "
+"means completing it again where it is, and DHIS2 refuses to complete it "
+"with its current data (see the reason). Fix the data in Capture and restore "
+"again, or ask your administrator."
+msgstr ""
+"1 reopened event cannot be completed again as it is. Restoring the record "
+"means completing it again where it is, and DHIS2 refuses to complete it "
+"with its current data (see the reason). Fix the data in Capture and restore "
+"again, or ask your administrator."
+
+msgid ""
+"{{events}} reopened events cannot be completed again as they are. Restoring "
+"the record means completing them again where they are, and DHIS2 refuses to "
+"complete them with their current data (see the reasons). Fix the data in "
+"Capture and restore again, or ask your administrator."
+msgstr ""
+"{{events}} reopened events cannot be completed again as they are. Restoring "
+"the record means completing them again where they are, and DHIS2 refuses to "
+"complete them with their current data (see the reasons). Fix the data in "
+"Capture and restore again, or ask your administrator."
+
+msgid "The required field “{{field}}” is empty."
+msgstr "The required field “{{field}}” is empty."
+
+msgid ""
+"Your role cannot edit events in closed periods ({{editExpired}}) or reopen "
+"completed events ({{uncompleteEvent}}). If this record has any such events, "
+"the preview will show them and the move will not be possible."
+msgstr ""
+"Your role cannot edit events in closed periods ({{editExpired}}) or reopen "
+"completed events ({{uncompleteEvent}}). If this record has any such events, "
+"the preview will show them and the move will not be possible."
+
+msgid ""
+"Your role cannot edit events in closed periods ({{editExpired}}). If this "
+"record has any, the preview will show them and the move will not be "
+"possible."
+msgstr ""
+"Your role cannot edit events in closed periods ({{editExpired}}). If this "
+"record has any, the preview will show them and the move will not be "
+"possible."
+
+msgid ""
+"Your role cannot reopen completed events ({{uncompleteEvent}}). If this "
+"record has completed events in a stage that locks its form, the preview "
+"will show them and the move will not be possible."
+msgstr ""
+"Your role cannot reopen completed events ({{uncompleteEvent}}). If this "
+"record has completed events in a stage that locks its form, the preview "
+"will show them and the move will not be possible."
+
+msgid "{{program}} to {{orgUnit}}"
+msgstr "{{program}} to {{orgUnit}}"
+
+msgid "Record moved. {{moves}}."
+msgstr "Record moved. {{moves}}."
