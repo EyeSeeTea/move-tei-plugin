@@ -1,31 +1,30 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ExecuteMoveUseCase } from "../../../domain/usecases/ExecuteMoveUseCase";
 import { GetMoveContextUseCase } from "../../../domain/usecases/GetMoveContextUseCase";
 import { PreviewMoveUseCase } from "../../../domain/usecases/PreviewMoveUseCase";
 import { D2Api } from "../../../types/d2-api";
 import { MoveD2Repository } from "../MoveD2Repository";
+import { Credentials, keptNote, sierraLeone, sierraLeoneSeed } from "./sierraLeoneSeed";
 
-type Seed = {
-    moveTwoPrograms: { teiId: string; programA: string; programB: string; enrollmentA: string };
-    moveLockedStage: { teiId: string; program: string; event: string; completedAt: string };
-    origin: string;
-    destination: string;
-};
+// Set in .env.local, which vitest.config.mts loads (see README, "Integration test").
+const variables = ["MOVE_IT_BASE", "MOVE_IT_ADMIN_USER", "MOVE_IT_ADMIN_PASSWORD"] as const;
+const missing = variables.filter(name => !process.env[name]);
+const variable = (name: (typeof variables)[number]): string => process.env[name] ?? "";
 
-const base = process.env.MOVE_IT_BASE ?? "";
-const seed: Seed | undefined = process.env.MOVE_IT_SEED
-    ? JSON.parse(process.env.MOVE_IT_SEED)
-    : undefined;
-const password = process.env.MOVE_IT_PASSWORD ?? "";
 const namespace = "ocba-move-tei";
+const { destination } = sierraLeone;
 
-const apiAs = (username: string, userPassword: string) =>
-    new D2Api({ baseUrl: base, auth: { username, password: userPassword }, backend: "xhr" });
-const admin = () => apiAs("admin", "district");
+const apiAs = ({ username, password }: Credentials) =>
+    new D2Api({ baseUrl: variable("MOVE_IT_BASE"), auth: { username, password }, backend: "xhr" });
+const admin = () =>
+    apiAs({
+        username: variable("MOVE_IT_ADMIN_USER"),
+        password: variable("MOVE_IT_ADMIN_PASSWORD"),
+    });
 
-const moveAs = (username: string) => {
-    const repository = new MoveD2Repository(apiAs(username, password), { namespace });
+const moveAs = (user: Credentials) => {
+    const repository = new MoveD2Repository(apiAs(user), { namespace });
     return {
         getContext: new GetMoveContextUseCase(repository),
         preview: new PreviewMoveUseCase(repository),
@@ -42,45 +41,70 @@ type Stored = {
     programOwners?: { program: string; orgUnit: string }[];
 };
 
-const readBack = async (teiId: string) => {
+const listOf = <T>(body: Record<string, T[] | undefined>, key: string): T[] =>
+    body[key] ?? body["instances"] ?? [];
+
+// 2.43 reads enrollments and events of one program at a time.
+const readBack = async (teiId: string, programs: ReadonlyArray<string>) => {
     const api = admin();
     const trackedEntity = await api
         .get<Stored>(`/tracker/trackedEntities/${teiId}`, { fields: "*" })
         .getData();
-    const enrollments = await api
-        .get<{ enrollments: (Stored & { enrollment: string })[] }>("/tracker/enrollments", {
-            trackedEntity: teiId,
-            fields: "*",
-            paging: false,
+    const perProgram = await Promise.all(
+        programs.map(async program => {
+            const enrollments = await api
+                .get<Record<string, (Stored & { enrollment: string })[]>>("/tracker/enrollments", {
+                    trackedEntity: teiId,
+                    program,
+                    fields: "*",
+                    paging: false,
+                })
+                .getData();
+            const events = await api
+                .get<Record<string, (Stored & { event: string })[]>>("/tracker/events", {
+                    trackedEntity: teiId,
+                    program,
+                    fields: "*",
+                    pageSize: 1000,
+                })
+                .getData();
+            return {
+                enrollments: listOf(enrollments, "enrollments"),
+                events: listOf(events, "events"),
+            };
         })
-        .getData();
-    const events = await api
-        .get<{ events: (Stored & { event: string })[] }>("/tracker/events", {
-            trackedEntity: teiId,
-            fields: "*",
-            paging: false,
-        })
-        .getData();
-    return { trackedEntity, enrollments: enrollments.enrollments, events: events.events };
+    );
+    return {
+        trackedEntity,
+        enrollments: perProgram.flatMap(read => read.enrollments),
+        events: perProgram.flatMap(read => read.events),
+    };
 };
 
-describe.skipIf(!base || !seed)(
-    "MoveD2Repository against a DHIS2 2.42.7.1 instance",
-    { timeout: 60_000 },
-    () => {
-        const s = seed as Seed;
+const title = "MoveD2Repository against a Sierra Leone demo (DHIS2 2.42 or 2.43)";
 
-        it("moves a patient with two programs, every one of its 62 events, keeping followUp, notes and a completion made meanwhile", async () => {
-            const { teiId, programA, programB, enrollmentA } = s.moveTwoPrograms;
-            const move = moveAs("mt_move_user");
+describe.skipIf(missing.length > 0)(
+    missing.length > 0 ? `${title} (skipped: ${missing.join(", ")} not set)` : title,
+    { timeout: 120_000 },
+    () => {
+        const seed = sierraLeoneSeed();
+        beforeAll(() => seed.create(admin()));
+        afterAll(() => seed.remove(admin()));
+
+        it(`moves a patient with two programs, every one of its ${seed.twoPrograms.events} events, keeping followUp, notes and a completion made meanwhile`, async () => {
+            const { teiId, programA, programB, enrollmentA, events } = seed.twoPrograms;
+            const programs = [programA, programB];
+            const move = moveAs(seed.moveUser);
             const request = {
                 teiId,
-                current: { program: programA, to: s.destination },
-                others: new Map([[programB, s.destination]]),
+                current: { program: programA, to: destination },
+                others: new Map([[programB, destination]]),
             };
 
             expect((await move.preview.execute(request)).kind).toBe("ready");
-            const active = (await readBack(teiId)).events.find(e => e.status === "ACTIVE");
+            const active = (await readBack(teiId, programs)).events.find(
+                e => e.status === "ACTIVE"
+            );
             await admin()
                 .post(
                     "/tracker",
@@ -90,47 +114,52 @@ describe.skipIf(!base || !seed)(
                 .getData();
             expect(await move.execute.execute(request)).toEqual({ kind: "moved" });
 
-            const after = await readBack(teiId);
+            const after = await readBack(teiId, programs);
             expect(after.events.find(e => e.event === active?.event)?.status).toBe("COMPLETED");
             const enrollment = after.enrollments.find(e => e.enrollment === enrollmentA);
-            expect(after.trackedEntity.orgUnit).toBe(s.destination);
-            expect(after.enrollments.map(e => e.orgUnit)).toEqual([s.destination, s.destination]);
+            expect(after.trackedEntity.orgUnit).toBe(destination);
+            expect(after.enrollments.map(e => e.orgUnit)).toEqual([destination, destination]);
             expect([
                 after.events.length,
-                after.events.every(e => e.orgUnit === s.destination),
-            ]).toEqual([62, true]);
+                after.events.every(e => e.orgUnit === destination),
+            ]).toEqual([events, true]);
             expect(
                 (after.trackedEntity.programOwners ?? []).map(o => [o.program, o.orgUnit]).sort()
             ).toEqual(
                 [
-                    [programA, s.destination],
-                    [programB, s.destination],
+                    [programA, destination],
+                    [programB, destination],
                 ].sort()
             );
             expect([enrollment?.followUp, enrollment?.notes?.map(note => note.value)]).toEqual([
                 true,
-                ["MT note kept by the move"],
+                [keptNote],
             ]);
             expect((await move.getContext.execute(teiId)).interrupted).toBe(false);
         });
 
         it("moves a completed event of a blocking stage and leaves it completed with its completedAt (E1326)", async () => {
-            const { teiId, program, event, completedAt } = s.moveLockedStage;
-            const move = moveAs("mt_move_user_uncomplete");
+            const { teiId, program, event } = seed.lockedStage;
+            const move = moveAs(seed.uncompleteUser);
             const request = {
                 teiId,
-                current: { program, to: s.destination },
+                current: { program, to: destination },
                 others: new Map<string, string>(),
             };
+            const storedEvent = async () =>
+                (await readBack(teiId, [program])).events.find(e => e.event === event);
+            const before = await storedEvent();
+            // The completion the move must keep: DHIS2 stamps it when the seed is imported.
+            expect([before?.status, typeof before?.completedAt]).toEqual(["COMPLETED", "string"]);
 
             expect((await move.preview.execute(request)).kind).toBe("ready");
             expect(await move.execute.execute(request)).toEqual({ kind: "moved" });
 
-            const stored = (await readBack(teiId)).events.find(e => e.event === event);
-            expect([stored?.orgUnit, stored?.status, stored?.completedAt?.slice(0, 19)]).toEqual([
-                s.destination,
+            const after = await storedEvent();
+            expect([after?.orgUnit, after?.status, after?.completedAt?.slice(0, 19)]).toEqual([
+                destination,
                 "COMPLETED",
-                completedAt.slice(0, 19),
+                before?.completedAt?.slice(0, 19),
             ]);
             const pending = await admin()
                 .request<unknown>({

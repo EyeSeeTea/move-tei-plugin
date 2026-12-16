@@ -52,3 +52,38 @@ In _Datastore Management_, click _New namespace_, type `ocba-move-tei` under _Na
 6. Check the new action in the "Enrollment actions" dropdown
 
 <img width="397" height="549" alt="image" src="https://github.com/user-attachments/assets/5aef96d7-38b0-4472-9f3a-caf9a564c1b2" />
+
+### Tests
+
+```shell
+yarn test
+```
+
+This runs the unit tests with Vitest. It first runs `yarn localize`, which regenerates `i18n/en.pot`.
+
+#### Integration test
+
+`src/data/repositories/__tests__/MoveD2Repository.integration.spec.ts` moves real TEIs on a DHIS2 instance with the Sierra Leone demo database, version 2.42 or 2.43. `yarn test` runs it only when its variables are set. Otherwise Vitest reports its two tests as skipped, and `yarn test` still passes. So a broken integration only shows when someone runs it against an instance.
+
+Put the variables in `.env.local` at the root of the repository. Vitest loads that file, and git ignores it. Do not put them in `.env`: that file is committed and holds the build settings.
+
+```shell
+# .env.local
+MOVE_IT_BASE=http://localhost:8080
+# A superuser. The test creates its data and its users with it.
+MOVE_IT_ADMIN_USER=admin
+MOVE_IT_ADMIN_PASSWORD=district
+```
+
+Then run `yarn test`. To run only this test:
+
+```shell
+yarn vitest run src/data/repositories/__tests__/MoveD2Repository.integration.spec.ts
+```
+
+Each run creates its own data at Ngelehun CHC and moves it to Njandama MCHP:
+
+- A TEI enrolled in the Child Programme and in the TB program, with 62 events, moved by a user without `F_UNCOMPLETE_EVENT`.
+- A TEI with a completed event in the stage "First antenatal care visit" of the WHO RMNCH Tracker, which blocks its entry form once completed. A user with `F_UNCOMPLETE_EVENT` moves it.
+
+The two users get the authorities of `metadata/move_tei_role.json`, and join the user group `_PROGRAM_TB program` to write the data of those programs. At the end the test deletes the TEIs, their pending records, the users and their roles. The ids are in `src/data/repositories/__tests__/sierraLeoneSeed.ts`.
