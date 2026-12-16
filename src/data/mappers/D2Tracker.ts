@@ -7,6 +7,11 @@ const trackedEntityCodec = Codec.interface({
     programOwners: optional(array(Codec.interface({ program: string, orgUnit: string }))),
 });
 
+// fields=* on a tracked entity lists its enrollments (2.42 and 2.43), whatever the program.
+const enrolledProgramsCodec = Codec.interface({
+    enrollments: array(Codec.interface({ program: string })),
+});
+
 const enrollmentCodec = Codec.interface({
     enrollment: string,
     program: string,
@@ -91,6 +96,16 @@ const keepingAllFields =
 export const parseTrackedEntity = keepingAllFields(trackedEntityCodec, "tracked entity");
 export const parseEnrollment = keepingAllFields(enrollmentCodec, "enrollment");
 export const parseEvent = keepingAllFields(eventCodec, "event");
+
+/** The programs a tracked entity is enrolled in, read from its own `fields=*` read. */
+export const parseEnrolledPrograms = (trackedEntity: unknown): ReadonlyArray<string> => [
+    ...new Set(
+        keepingAllFields(
+            enrolledProgramsCodec,
+            "tracked entity enrollments"
+        )(trackedEntity).enrollments.map(enrollment => enrollment.program)
+    ),
+];
 
 const parsing =
     <T>(codec: Codec<T>, what: string) =>

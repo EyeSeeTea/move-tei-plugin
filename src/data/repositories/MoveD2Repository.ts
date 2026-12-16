@@ -8,11 +8,13 @@ import { D2Api } from "../../types/d2-api";
 import { isNonEmpty, mapNonEmpty, NonEmptyArray } from "../../utils/ts-utils";
 import { generateUid } from "../../utils/uid";
 import {
+    D2Enrollment,
     D2Event,
     D2OrgUnit,
     D2ProgramStages,
     parseEnrollment,
     parseDataElement,
+    parseEnrolledPrograms,
     parseEvent,
     parseOrgUnit,
     parseProgram,
@@ -411,21 +413,19 @@ export class MoveD2Repository implements MoveRepository {
         ];
     }
 
+    /** From 2.43 enrollments and events are read per program, so the tracked entity comes first. */
     private async readAll(teiId: Id): Promise<FullRead> {
-        const [trackedEntity, enrollmentsBody] = await Promise.all([
-            this.api.get<unknown>(`/tracker/trackedEntities/${teiId}`, { fields: "*" }).getData(),
-            this.api
-                .get<unknown>("/tracker/enrollments", {
-                    trackedEntity: teiId,
-                    fields: "*",
-                    paging: false,
-                })
-                .getData(),
-        ]);
-        const enrollments = listOf(enrollmentsBody, "enrollments").map(parseEnrollment);
-        const pages = await Promise.all(
-            enrollments.map(enrollment => this.readEvents(enrollment.enrollment))
-        );
+        const trackedEntity = await this.api
+            .get<unknown>(`/tracker/trackedEntities/${teiId}`, { fields: "*" })
+            .getData();
+        const enrollments = (
+            await Promise.all(
+                parseEnrolledPrograms(trackedEntity).map(program =>
+                    this.readEnrollments(teiId, program)
+                )
+            )
+        ).flat();
+        const pages = await Promise.all(enrollments.map(enrollment => this.readEvents(enrollment)));
 
         return {
             read: {
@@ -437,10 +437,26 @@ export class MoveD2Repository implements MoveRepository {
         };
     }
 
-    /** `enrollments=` is the filter 2.42 honours (T21). */
-    private async readEvents(
-        enrollment: Id
-    ): Promise<{ events: ReadonlyArray<D2Event>; count: EventCount }> {
+    private async readEnrollments(
+        teiId: Id,
+        program: ProgramId
+    ): Promise<ReadonlyArray<D2Enrollment>> {
+        const body = await this.api
+            .get<unknown>("/tracker/enrollments", {
+                trackedEntity: teiId,
+                program,
+                fields: "*",
+                paging: false,
+            })
+            .getData();
+        return listOf(body, "enrollments").map(parseEnrollment);
+    }
+
+    /** `enrollments=` is the filter 2.42 honours (T21); 2.43 also requires `program`. */
+    private async readEvents({
+        enrollment,
+        program,
+    }: D2Enrollment): Promise<{ events: ReadonlyArray<D2Event>; count: EventCount }> {
         const readPage = async (
             page: number,
             acc: ReadonlyArray<D2Event>
@@ -448,6 +464,7 @@ export class MoveD2Repository implements MoveRepository {
             const body = await this.api
                 .get<{ pager?: { pageCount?: number; total?: number } }>("/tracker/events", {
                     enrollments: enrollment,
+                    program,
                     fields: "*",
                     order: "createdAt:asc",
                     page,
@@ -596,7 +613,8 @@ export class MoveD2Repository implements MoveRepository {
                     .request<unknown>({
                         method: "put",
                         url: "/tracker/ownership/transfer",
-                        params: { trackedEntity: teiId, program, ou },
+                        // orgUnit works on 2.42 and 2.43; 2.43 rejects the old `ou`.
+                        params: { trackedEntity: teiId, program, orgUnit: ou },
                         validateStatus: () => true,
                     })
                     .response();

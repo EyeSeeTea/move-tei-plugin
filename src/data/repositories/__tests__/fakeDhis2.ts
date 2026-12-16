@@ -9,6 +9,27 @@ type ImportKind = "preview" | "probe" | "reopen" | "move" | "complete";
 export const networkErrorMessage = "Network Error";
 const dropConnection = (): Promise<never> => Promise.reject(new Error(networkErrorMessage));
 
+const programMandatory = (): [number, Raw] => [
+    400,
+    { httpStatusCode: 400, status: "ERROR", message: "Program is mandatory", errorCode: "E1003" },
+];
+const orgUnitParameterMissing = (): [number, Raw] => [
+    400,
+    {
+        httpStatusCode: 400,
+        status: "ERROR",
+        message: "Required parameter 'orgUnit' is not present.",
+    },
+];
+const programParameterMissing = (): [number, Raw] => [
+    400,
+    {
+        httpStatusCode: 400,
+        status: "ERROR",
+        message: "Required parameter 'program' is not present.",
+    },
+];
+
 export type FakeDhis2Options = Readonly<{
     read: Readonly<{
         trackedEntity: unknown;
@@ -128,6 +149,7 @@ export const fakeDhis2 = (options: FakeDhis2Options) => {
                 200,
                 {
                     ...trackedEntity,
+                    enrollments: [...enrollments.values()],
                     programOwners: [...owners].map(([program, orgUnit]) => ({
                         program,
                         orgUnit,
@@ -136,11 +158,25 @@ export const fakeDhis2 = (options: FakeDhis2Options) => {
                 },
             ];
         }
-        if (method === "GET" && url === "/tracker/enrollments")
-            return [200, { enrollments: [...enrollments.values()] }];
+        // From 2.43 both reads answer 400 without program, with these bodies.
+        if (method === "GET" && url === "/tracker/enrollments") {
+            if (!params.program) return programMandatory();
+            return [
+                200,
+                {
+                    enrollments: [...enrollments.values()].filter(
+                        enrollment => enrollment.program === params.program
+                    ),
+                },
+            ];
+        }
         if (method === "GET" && url === "/tracker/events") {
+            if (!params.program) return programParameterMissing();
             const own = [
-                ...[...events.values()].filter(event => event.enrollment === params.enrollments),
+                ...[...events.values()].filter(
+                    event =>
+                        event.enrollment === params.enrollments && event.program === params.program
+                ),
                 ...(options.foreignEvents ?? []),
             ];
             const page = Number(params.page ?? 1);
@@ -236,10 +272,12 @@ export const fakeDhis2 = (options: FakeDhis2Options) => {
         }
         if (method === "PUT" && url === "/tracker/ownership/transfer") {
             ownershipRequests.push(params);
+            // 2.43 dropped the old `ou` parameter: without `orgUnit` it answers Tomcat's 400.
+            if (!params.orgUnit) return orgUnitParameterMissing();
             if (options.failOwnership?.includes(String(params.program)))
                 return [409, { status: "ERROR" }];
             if (!options.ownershipChangesNothing)
-                owners.set(String(params.program), String(params.ou));
+                owners.set(String(params.program), String(params.orgUnit));
             return [200, { status: "OK" }];
         }
         if (url.startsWith("/dataStore/")) {

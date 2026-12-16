@@ -6,7 +6,7 @@ A DHIS2 Capture plugin that moves a whole TEI from one organisation unit to anot
 
 - Node 24
 - Yarn 4
-- Tested on DHIS 2.42.7.1, but it should work without major problems on v42/v43
+- Tested on DHIS2 2.42.7.1 and 2.43.3
 
 ### Installation
 
