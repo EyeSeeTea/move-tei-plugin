@@ -57,6 +57,12 @@ type ImportOutcome = Readonly<{
     status: number;
 }>;
 type FullRead = Readonly<{ read: TrackerRead; eventCounts: ReadonlyArray<EventCount> }>;
+
+/** What the datastore key holds. An unreadable record (corrupt, or another version's) is abandoned. */
+type StoredPending =
+    | Readonly<{ kind: "absent" }>
+    | Readonly<{ kind: "readable"; record: PendingRecord }>
+    | Readonly<{ kind: "unreadable" }>;
 type TargetOf = (uid: Id) => MoveTarget | undefined;
 type Lock =
     | Readonly<{ kind: "busy" }>
@@ -255,11 +261,12 @@ export class MoveD2Repository implements MoveRepository {
     }
 
     async restore(teiId: Id): Promise<ReadonlyArray<MoveProblem>> {
-        const existing = await this.readPending(teiId);
-        if (!existing) return [];
+        const stored = await this.readStoredPending(teiId);
+        if (stored.kind === "absent") return [];
+        const existing = stored.kind === "readable" ? stored.record : undefined;
         const lock = await this.lock(teiId, current => ({
-            destinations: current?.destinations ?? existing.destinations,
-            locked: current?.locked ?? existing.locked,
+            destinations: current?.destinations ?? existing?.destinations ?? {},
+            locked: current?.locked ?? existing?.locked ?? [],
         }));
         if (lock.kind === "busy") return [{ kind: "move-in-progress" }];
         if (lock.kind === "failed") return [unexpectedProblem(lock.error)];
@@ -284,7 +291,8 @@ export class MoveD2Repository implements MoveRepository {
             existing: PendingRecord | undefined
         ) => Omit<PendingRecord, "lockId" | "takenAt" | "releasedAt">
     ): Promise<Lock> {
-        const existing = await this.readPending(teiId);
+        const stored = await this.readStoredPending(teiId);
+        const existing = stored.kind === "readable" ? stored.record : undefined;
         if (existing && !isIdle(existing, this.now())) return { kind: "busy" };
 
         const record: PendingRecord = {
@@ -294,7 +302,7 @@ export class MoveD2Repository implements MoveRepository {
             releasedAt: undefined,
         };
         try {
-            if (!existing)
+            if (stored.kind === "absent")
                 return (await this.createPending(teiId, record))
                     ? { kind: "held", record, inherited: false }
                     : { kind: "busy" };
@@ -629,6 +637,11 @@ export class MoveD2Repository implements MoveRepository {
     }
 
     private async readPending(teiId: Id): Promise<PendingRecord | undefined> {
+        const stored = await this.readStoredPending(teiId);
+        return stored.kind === "readable" ? stored.record : undefined;
+    }
+
+    private async readStoredPending(teiId: Id): Promise<StoredPending> {
         const response = await this.api
             .request<unknown>({
                 method: "get",
@@ -636,14 +649,16 @@ export class MoveD2Repository implements MoveRepository {
                 validateStatus: status => status < 300 || status === 404,
             })
             .response();
-        if (response.status === 404) return undefined;
-        return pendingRecordCodec.decode(response.data).caseOf({
+        if (response.status === 404) return { kind: "absent" };
+        return pendingRecordCodec.decode(response.data).caseOf<StoredPending>({
             Left: error => {
-                throw new Error(
-                    `OCBA Move TEI: the pending record of ${teiId} has an unexpected shape. ${error}`
+                console.error(
+                    `OCBA Move TEI: the pending record of ${teiId} is unreadable; it is treated as abandoned`,
+                    error
                 );
+                return { kind: "unreadable" };
             },
-            Right: pending => pending,
+            Right: record => ({ kind: "readable", record }),
         });
     }
 

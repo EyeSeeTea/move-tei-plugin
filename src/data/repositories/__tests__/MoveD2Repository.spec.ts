@@ -58,6 +58,7 @@ const report = (errorCode: string, uid: string, message = "message") => ({
 
 const pluginLogPrefix = "OCBA Move TEI:";
 const recordNotUpdated = `${pluginLogPrefix} the pending record could not be updated`;
+const recordUnreadable = `${pluginLogPrefix} the pending record of ${teiId} is unreadable; it is treated as abandoned`;
 
 /**
  * Silences console.error for the current test and returns a reader of the plugin's own logs,
@@ -1103,5 +1104,34 @@ describe("MoveD2Repository", () => {
             ],
         });
         expect(pluginErrors()).toEqual([[recordNotUpdated, networkErrorMessage]]);
+    });
+
+    describe("treats an unreadable pending record as abandoned", () => {
+        // A record in a shape this version cannot decode, such as one an older version wrote.
+        const unreadable = { key: pendingKey, value: { lockId: 42, takenAt: "yesterday" } };
+
+        it("opens the context without an interrupted move, and logs the record", async () => {
+            const pluginErrors = captureConsoleErrors();
+            const { repository } = setup({ pending: unreadable });
+
+            expect((await repository.getContext(teiId)).interrupted).toBe(false);
+            expect(pluginErrors().map(([message]) => message)).toEqual([recordUnreadable]);
+        });
+
+        it("moves, replacing the record, and deletes it at the end", async () => {
+            captureConsoleErrors();
+            const { repository, state } = setup({ pending: unreadable });
+
+            expect((await repository.apply(plan)).kind).toBe("applied");
+            expect(state.dataStore.has(pendingKey)).toBe(false);
+        });
+
+        it("restores by deleting the record, with nothing to put back", async () => {
+            captureConsoleErrors();
+            const { repository, state, trackerRequests } = setup({ pending: unreadable });
+
+            expect(await repository.restore(teiId)).toEqual([]);
+            expect([state.dataStore.has(pendingKey), trackerRequests]).toEqual([false, []]);
+        });
     });
 });
