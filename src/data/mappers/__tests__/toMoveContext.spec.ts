@@ -29,11 +29,9 @@ const unassigned = {
 const now = new Date("2026-12-10T12:00:00.000Z");
 
 const countsOf = (read: TrackerRead): ReadonlyArray<EventCount> =>
-    read.enrollments.map(enrollment => {
-        const read_ = read.events.filter(
-            event => event.enrollment === enrollment.enrollment
-        ).length;
-        return { enrollment: enrollment.enrollment, read: read_, foreign: 0, total: read_ };
+    [...new Set(read.enrollments.map(enrollment => enrollment.program))].map(program => {
+        const read_ = read.events.filter(event => event.program === program).length;
+        return { program, read: read_, total: read_ };
     });
 
 const sources = (overrides: Partial<ContextSources> = {}): ContextSources => ({
@@ -154,20 +152,23 @@ describe("toMoveContext", () => {
         ]);
     });
 
-    describe("reports whether each enrollment's events were all read", () => {
-        const allEventsRead = (eventCounts: ReadonlyArray<EventCount>) =>
-            toMoveContext(sources({ eventCounts })).enrollments.map(e => e.allEventsRead);
+    describe("reports whether each enrollment's events were all read, program by program", () => {
+        const allEventsRead = (read: TrackerRead, eventCounts: ReadonlyArray<EventCount>) =>
+            toMoveContext(sources({ read, eventCounts })).enrollments.map(e => e.allEventsRead);
 
-        it("not when the read count does not match the server total", () => {
-            expect(
-                allEventsRead([{ enrollment: enrollmentT20, read: 3, foreign: 0, total: 4 }])
-            ).toEqual([false]);
+        it("yes when the read count matches the server total", () => {
+            expect(allEventsRead(t20, [{ program: programA, read: 3, total: 3 }])).toEqual([true]);
         });
 
-        it("not when the server returned events of another enrollment (T21)", () => {
-            expect(
-                allEventsRead([{ enrollment: enrollmentT20, read: 3, foreign: 1, total: 3 }])
-            ).toEqual([false]);
+        it("not when the read count does not match the server total, as when the filter was ignored (T21)", () => {
+            expect(allEventsRead(t20, [{ program: programA, read: 3, total: 4 }])).toEqual([false]);
+        });
+
+        it("for every enrollment of the program, since their events are read together (T28)", () => {
+            expect(allEventsRead(t28, [{ program: programM, read: 1, total: 2 }])).toEqual([
+                false,
+                false,
+            ]);
         });
     });
 

@@ -19,6 +19,8 @@ yarn build
 
 The package is written to `build/bundle/OCBA Move TEI-[VERSION].zip`.
 
+The build takes the datastore namespace, `ocba-move-tei`, from `DHIS2_APP_DATASTORE_NAMESPACE` in `.env`. A plugin built without it refuses to start, with that variable named in the browser console.
+
 2. Install the app by opening _App Management_ → _Manual install_ and upload the zip.
 
 3. Configure the plugin

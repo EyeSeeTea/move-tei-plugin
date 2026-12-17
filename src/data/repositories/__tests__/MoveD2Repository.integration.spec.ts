@@ -5,6 +5,7 @@ import { ExecuteMoveUseCase } from "../../../domain/usecases/ExecuteMoveUseCase"
 import { GetMoveContextUseCase } from "../../../domain/usecases/GetMoveContextUseCase";
 import { PreviewMoveUseCase } from "../../../domain/usecases/PreviewMoveUseCase";
 import { D2Api } from "../../../types/d2-api";
+import { parseEvent } from "../../mappers/D2Tracker";
 import { MoveD2Repository } from "../MoveD2Repository";
 import { Credentials, keptNote, sierraLeone, sierraLeoneSeed } from "./sierraLeoneSeed";
 
@@ -33,48 +34,40 @@ const moveAs = (user: Credentials) => {
     };
 };
 
-type Stored = {
-    orgUnit: string;
-    status: string;
-    completedAt?: string;
-    followUp?: boolean;
-    notes?: { value: string }[];
-    programOwners?: { program: string; orgUnit: string }[];
-};
-
-const listOf = <T>(body: Record<string, T[] | undefined>, key: string): T[] =>
-    body[key] ?? body["instances"] ?? [];
-
 // 2.43 reads enrollments and events of one program at a time.
 const readBack = async (teiId: string, programs: ReadonlyArray<string>) => {
     const api = admin();
-    const trackedEntity = await api
-        .get<Stored>(`/tracker/trackedEntities/${teiId}`, { fields: "*" })
+    const {
+        trackedEntities: [trackedEntity],
+    } = await api.tracker.trackedEntities
+        .get({
+            trackedEntities: teiId,
+            fields: { orgUnit: true, programOwners: { program: true, orgUnit: true } },
+        })
         .getData();
     const perProgram = await Promise.all(
         programs.map(async program => {
-            const enrollments = await api
-                .get<Record<string, (Stored & { enrollment: string })[]>>("/tracker/enrollments", {
+            const { enrollments } = await api.tracker.enrollments
+                .get({
                     trackedEntity: teiId,
                     program,
-                    fields: "*",
+                    fields: { enrollment: true, orgUnit: true, followUp: true, notes: true },
                     paging: false,
                 })
                 .getData();
-            const events = await api
-                .get<Record<string, (Stored & { event: string })[]>>("/tracker/events", {
+            const { events } = await api.tracker.events
+                .get({
                     trackedEntity: teiId,
                     program,
-                    fields: "*",
-                    pageSize: 1000,
+                    // d2-api types events without completedAt, so the plugin's own codec reads them.
+                    fields: { $all: true },
+                    paging: false,
                 })
                 .getData();
-            return {
-                enrollments: listOf(enrollments, "enrollments"),
-                events: listOf(events, "events"),
-            };
+            return { enrollments, events: events.map(parseEvent) };
         })
     );
+    if (!trackedEntity) throw new Error(`the tracked entity ${teiId} cannot be read back`);
     return {
         trackedEntity,
         enrollments: perProgram.flatMap(read => read.enrollments),
@@ -106,6 +99,7 @@ describe.skipIf(missing.length > 0)(
             const active = (await readBack(teiId, programs)).events.find(
                 e => e.status === "ACTIVE"
             );
+            // Generic: d2-api's api.tracker.post types an event with every collection, dataValues included.
             await admin()
                 .post(
                     "/tracker",
@@ -162,14 +156,8 @@ describe.skipIf(missing.length > 0)(
                 "COMPLETED",
                 before?.completedAt?.slice(0, 19),
             ]);
-            const pending = await admin()
-                .request<unknown>({
-                    method: "get",
-                    url: `/dataStore/${namespace}/pending-${teiId}`,
-                    validateStatus: () => true,
-                })
-                .response();
-            expect(pending.status).toBe(404);
+            const pending = await admin().dataStore(namespace).get(`pending-${teiId}`).getData();
+            expect(pending).toBeUndefined();
         });
     }
 );

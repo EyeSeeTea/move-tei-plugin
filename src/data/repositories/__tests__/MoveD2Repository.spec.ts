@@ -11,7 +11,7 @@ import {
     TrackerRead,
 } from "../../mappers/D2Tracker";
 import { destination, planAllTo, t20 } from "../../mappers/__tests__/trackerFixtures";
-import { MoveD2Repository } from "../MoveD2Repository";
+import { MoveD2Repository, trackedEntityUnreadable } from "../MoveD2Repository";
 import { fakeDhis2, FakeDhis2Options, networkErrorMessage } from "./fakeDhis2";
 
 const namespace = "ocba-move-tei";
@@ -94,6 +94,29 @@ describe("MoveD2Repository", () => {
             ]);
         });
 
+        it("reads every enrollment of a program, more than a page holds", async () => {
+            const [enrollment] = readT20.enrollments;
+            const extra = Array.from({ length: 59 }, (_, i) => ({
+                ...enrollment,
+                enrollment: `Enrol${String(i).padStart(6, "0")}`,
+            }));
+            const { repository } = setup({
+                read: { ...readT20, enrollments: [...readT20.enrollments, ...extra] },
+            });
+
+            const context = await repository.getContext(teiId);
+
+            expect([context.enrollments.length, notMovablePrograms(context)]).toEqual([60, []]);
+        });
+
+        it("fails with a clear error when the tracked entity cannot be read", async () => {
+            const { repository } = setup();
+
+            await expect(repository.getContext("UnknownTei1")).rejects.toThrow(
+                `${trackedEntityUnreadable} UnknownTei1`
+            );
+        });
+
         it("names the registration and enrollment org units that no program is assigned to", async () => {
             const clinic = {
                 id: "OrgUnitNoPr1",
@@ -148,8 +171,8 @@ describe("MoveD2Repository", () => {
         await repository.apply(plan);
 
         expect(programFieldRequests).toEqual([
-            "id,programStages[id,blockEntryForm]",
-            "id,programStages[id,blockEntryForm]",
+            "id,programStages[blockEntryForm,id]",
+            "id,programStages[blockEntryForm,id]",
         ]);
     });
 
@@ -631,6 +654,22 @@ describe("MoveD2Repository", () => {
             ]).toEqual([true, true]);
         });
 
+        it("treats an import whose answer cannot be read as possibly applied, even with a 200", async () => {
+            const { repository, state } = setup({ appliesButAnswers: { move: 200 } });
+
+            const result = await repository.apply(plan);
+
+            expect([result, state.dataStore.has(pendingKey)]).toEqual([
+                {
+                    kind: "interrupted",
+                    problems: [
+                        { kind: "other", code: "HTTP 200", message: "The tracker import failed" },
+                    ],
+                },
+                true,
+            ]);
+        });
+
         it("ends interrupted and releases the record when the connection drops after an import", async () => {
             const pluginErrors = captureConsoleErrors();
             const { repository, state } = setup({ networkErrorAfter: "move" });
@@ -862,6 +901,27 @@ describe("MoveD2Repository", () => {
             { program: programA, reason: "read-mismatch" },
         ]);
     });
+
+    it("flags a program as not movable when a page repeats an event, since another one was skipped", async () => {
+        const { repository } = setup({ foreignEvents: readT20.events.slice(0, 1) });
+
+        expect(notMovablePrograms(await repository.getContext(teiId))).toEqual([
+            { program: programA, reason: "read-mismatch" },
+        ]);
+    });
+
+    it.each([
+        ["grants data write", { data: { read: true, write: true } }, true],
+        ["denies data write", { data: { read: true, write: false } }, false],
+        ["has no data part", { read: true, write: true }, false],
+    ])(
+        "reads the registration as writable only when its tracked entity type's access %s",
+        async (_case, trackedEntityTypeAccess, writable) => {
+            const { repository } = setup({ trackedEntityTypeAccess });
+
+            expect((await repository.getContext(teiId)).trackedEntity.writable).toBe(writable);
+        }
+    );
 
     describe("restore, more", () => {
         it("transfers only the owners of programs already moved", async () => {

@@ -41,7 +41,8 @@ export type FakeDhis2Options = Readonly<{
      * completed event of such a stage COMPLETED gives E1326; reopening it (status ACTIVE) is allowed.
      */
     blockStages?: ReadonlyArray<string>;
-    registrationWritable?: boolean;
+    /** The `access` of the tracked entity type; by default it grants data write. */
+    trackedEntityTypeAccess?: unknown;
     orgUnits?: ReadonlyArray<Readonly<{ id: string; displayName: string; path: string }>>;
     /** Data elements whose names the user can read; any other is missing from the answer. */
     dataElements?: ReadonlyArray<Readonly<{ id: string; displayName: string }>>;
@@ -99,6 +100,23 @@ export const fakeDhis2 = (options: FakeDhis2Options) => {
     const ownershipRequests: Raw[] = [];
     const programFieldRequests: string[] = [];
 
+    /** Pages a tracker read as 2.42 and 2.43 do: 50 by default, a pager only with totalPages, none with paging=false. */
+    const paged = (params: Raw, key: string, all: ReadonlyArray<Raw>): [number, Raw] => {
+        if (String(params.paging) === "false") return [200, { [key]: all }];
+        const page = Number(params.page ?? 1);
+        const pageSize = Number(params.pageSize ?? 50);
+        const pageCount = Math.max(1, Math.ceil(all.length / pageSize));
+        return [
+            200,
+            {
+                [key]: all.slice((page - 1) * pageSize, page * pageSize),
+                pager: params.totalPages
+                    ? { page, pageSize, pageCount, total: all.length }
+                    : { page, pageSize },
+            },
+        ];
+    };
+
     const errorBody = (errorReports: ReadonlyArray<TrackerErrorReport>) => ({
         status: "ERROR",
         validationReport: { errorReports },
@@ -139,56 +157,60 @@ export const fakeDhis2 = (options: FakeDhis2Options) => {
     };
 
     mock.onAny().reply(config => {
-        const url = String(config.url);
+        // d2-api's models ask for "programs", its other calls for "/tracker/...".
+        const url = `/${String(config.url).replace(/^\//, "")}`;
         const params = (config.params ?? {}) as Raw;
         const method = String(config.method).toUpperCase();
         const body = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
 
-        if (method === "GET" && url.startsWith("/tracker/trackedEntities/")) {
-            return [
-                200,
-                {
-                    ...trackedEntity,
-                    enrollments: [...enrollments.values()],
-                    programOwners: [...owners].map(([program, orgUnit]) => ({
-                        program,
-                        orgUnit,
-                        trackedEntity: trackedEntity.trackedEntity,
-                    })),
-                },
-            ];
+        if (method === "GET" && url === "/tracker/trackedEntities") {
+            const found = params.trackedEntities === trackedEntity.trackedEntity;
+            // With a program, 2.42 and 2.43 list only that program's enrollments and owners.
+            const ofProgram = <T extends { program?: unknown }>(list: ReadonlyArray<T>) =>
+                params.program ? list.filter(item => item.program === params.program) : list;
+            const programOwners = [...owners].map(([program, orgUnit]) => ({
+                program,
+                orgUnit,
+                trackedEntity: trackedEntity.trackedEntity,
+            }));
+            return paged(
+                params,
+                "trackedEntities",
+                found
+                    ? [
+                          {
+                              ...trackedEntity,
+                              enrollments: ofProgram([...enrollments.values()]),
+                              programOwners: ofProgram(programOwners),
+                          },
+                      ]
+                    : []
+            );
         }
         // From 2.43 both reads answer 400 without program, with these bodies.
         if (method === "GET" && url === "/tracker/enrollments") {
             if (!params.program) return programMandatory();
-            return [
-                200,
-                {
-                    enrollments: [...enrollments.values()].filter(
-                        enrollment => enrollment.program === params.program
-                    ),
-                },
-            ];
+            return paged(
+                params,
+                "enrollments",
+                [...enrollments.values()].filter(
+                    enrollment =>
+                        params.trackedEntity === trackedEntity.trackedEntity &&
+                        enrollment.program === params.program
+                )
+            );
         }
         if (method === "GET" && url === "/tracker/events") {
             if (!params.program) return programParameterMissing();
-            const own = [
-                ...[...events.values()].filter(
-                    event =>
-                        event.enrollment === params.enrollments && event.program === params.program
-                ),
+            const ofTheTrackedEntity = [...events.values()].filter(
+                event =>
+                    params.trackedEntity === trackedEntity.trackedEntity &&
+                    event.program === params.program
+            );
+            return paged(params, "events", [
+                ...ofTheTrackedEntity,
                 ...(options.foreignEvents ?? []),
-            ];
-            const page = Number(params.page ?? 1);
-            const pageSize = Number(params.pageSize ?? 50);
-            const pageCount = Math.max(1, Math.ceil(own.length / pageSize));
-            return [
-                200,
-                {
-                    events: own.slice((page - 1) * pageSize, page * pageSize),
-                    pager: { page, pageSize, pageCount, total: own.length },
-                },
-            ];
+            ]);
         }
         if (method === "GET" && url === "/programs") {
             programFieldRequests.push(String(params.fields));
@@ -228,7 +250,7 @@ export const fakeDhis2 = (options: FakeDhis2Options) => {
             ];
         }
         if (method === "GET" && url.startsWith("/trackedEntityTypes/")) {
-            return [200, { access: { data: { write: options.registrationWritable ?? true } } }];
+            return [200, { access: options.trackedEntityTypeAccess ?? { data: { write: true } } }];
         }
         if (method === "POST" && url === "/tracker") {
             const payload = {

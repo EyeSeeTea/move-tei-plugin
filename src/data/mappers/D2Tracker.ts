@@ -122,3 +122,12 @@ export const parseProgram = parsing(programCodec, "program metadata");
 export const parseProgramStages = parsing(programStagesCodec, "program stages");
 export const parseOrgUnit = parsing(orgUnitCodec, "organisation unit");
 export const parseDataElement = parsing(dataElementCodec, "data element");
+
+const dataWriteCodec = Codec.interface({ data: Codec.interface({ write: boolean }) });
+
+/** Whether an `access` grants data write. d2-api types `access` without its `data` part, which the server sends. */
+export const grantsDataWrite = (access: unknown): boolean =>
+    dataWriteCodec
+        .decode(access)
+        .map(({ data }) => data.write)
+        .orDefault(false);

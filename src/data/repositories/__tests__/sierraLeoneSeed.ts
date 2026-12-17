@@ -127,6 +127,7 @@ export const sierraLeoneSeed = () => {
     const teiIds = [twoPrograms.teiId, lockedStage.teiId];
 
     const create = async (admin: D2Api): Promise<void> => {
+        // Generic: d2-api has no endpoint to generate an attribute value.
         const { value: uniqueId } = await admin
             .get<{ value: string }>(`/trackedEntityAttributes/${attributes.uniqueId}/generate`)
             .getData();
@@ -163,6 +164,7 @@ export const sierraLeoneSeed = () => {
                 ),
             ]),
         ];
+        // Generic: d2-api's api.tracker.post types each note with the fields the server assigns.
         await admin
             .post("/tracker", { async: false, importStrategy: "CREATE" }, { trackedEntities })
             .getData()
@@ -177,12 +179,13 @@ export const sierraLeoneSeed = () => {
             teiSearchOrganisationUnits: orgUnits,
             dataViewOrganisationUnits: orgUnits,
         }));
-        await admin
-            .post("/metadata", { atomicMode: "ALL" }, { userRoles: roles, users })
+        await admin.metadata
+            .post({ userRoles: [...roles], users }, { atomicMode: "ALL" })
             .getData()
             .catch(error => Promise.reject(asError("creating the users", error)));
         await Promise.all(
             users.map(user =>
+                // Generic: d2-api has no endpoint to add a user to a group.
                 admin
                     .post(`/userGroups/${sierraLeone.dataWriters}/users/${user.id}`, {}, {})
                     .getData()
@@ -200,20 +203,12 @@ export const sierraLeoneSeed = () => {
                     { trackedEntities: teiIds.map(id => ({ trackedEntity: id })) }
                 )
                 .getData(),
-            ...teiIds.map(id =>
-                admin
-                    .request({
-                        method: "delete",
-                        url: `/dataStore/ocba-move-tei/pending-${id}`,
-                        validateStatus: status => status === 200 || status === 404,
-                    })
-                    .getData()
-            ),
+            ...teiIds.map(id => admin.dataStore("ocba-move-tei").delete(`pending-${id}`).getData()),
         ]);
         // A role is only deleted once no user holds it, so users and roles go in two requests.
-        const deleteMetadata = (step: string, objects: Raw) =>
-            admin
-                .post("/metadata", { importStrategy: "DELETE" }, objects)
+        const deleteMetadata = (step: string, objects: Parameters<D2Api["metadata"]["post"]>[0]) =>
+            admin.metadata
+                .post(objects, { importStrategy: "DELETE" })
                 .getData()
                 .then(
                     () => undefined,
