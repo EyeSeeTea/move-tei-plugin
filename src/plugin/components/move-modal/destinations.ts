@@ -1,44 +1,17 @@
-import { MoveContext } from "../../../domain/entities/MoveContext";
+import { MoveContext, validDestinations } from "../../../domain/entities/MoveContext";
 import i18n from "../../i18n";
 import { OrgUnitId, ProgramId } from "../../../domain/entities/Ref";
-import { OrgUnit } from "../../../domain/entities/Tracker";
+import { OrgUnit, pathIdsOf } from "../../../domain/entities/Tracker";
 
-export type ProgramOrigins = ReadonlyArray<OrgUnitId>;
-
-export const originsOf = (context: MoveContext, program: ProgramId): ProgramOrigins => [
-    ...new Set(
-        context.enrollments
-            .filter(enrollment => enrollment.program === program)
-            .map(enrollment => enrollment.orgUnit)
-    ),
-];
-
-const pathIds = (orgUnit: OrgUnit): ReadonlyArray<OrgUnitId> =>
-    orgUnit.path.split("/").filter(id => id !== "");
-
-const isInScope = (orgUnit: OrgUnit, captureRoots: ReadonlyArray<OrgUnitId>): boolean =>
-    pathIds(orgUnit).some(id => captureRoots.includes(id));
-
+/** The program's valid destinations, by name. */
 export const destinationOptions = (
     context: MoveContext,
     program: ProgramId,
     captureRoots: ReadonlyArray<OrgUnitId>
-): ReadonlyArray<OrgUnit> => {
-    const assigned = new Set(
-        context.programs.find(candidate => candidate.id === program)?.orgUnits ?? []
+): ReadonlyArray<OrgUnit> =>
+    [...validDestinations(context, program, captureRoots)].sort((a, b) =>
+        a.name.localeCompare(b.name)
     );
-    const origins = originsOf(context, program);
-    const [onlyOrigin] = origins.length === 1 ? origins : [];
-
-    return context.orgUnits
-        .filter(
-            orgUnit =>
-                assigned.has(orgUnit.id) &&
-                orgUnit.id !== onlyOrigin &&
-                isInScope(orgUnit, captureRoots)
-        )
-        .sort((a, b) => a.name.localeCompare(b.name));
-};
 
 export type Origin = Readonly<{ orgUnit: OrgUnit; suffix: string }>;
 
@@ -74,7 +47,7 @@ export const treePathsOf = (
     captureRoots: ReadonlyArray<OrgUnitId>
 ): ReadonlyArray<string> =>
     orgUnits.flatMap(orgUnit => {
-        const ids = pathIds(orgUnit);
+        const ids = pathIdsOf(orgUnit);
         return captureRoots.flatMap(root => {
             const rootIndex = ids.indexOf(root);
             return rootIndex === -1 ? [] : [`/${ids.slice(rootIndex).join("/")}`];

@@ -9,14 +9,17 @@ const moveSettingsCodec = Codec.interface({
 });
 
 export class SettingsD2Repository implements SettingsRepository {
-    constructor(private readonly api: D2Api) {}
+    constructor(
+        private readonly api: D2Api,
+        private readonly namespace: string
+    ) {}
 
     async get(): Promise<SettingsResult> {
-        const namespace = process.env.DHIS2_APP_DATASTORE_NAMESPACE;
-        if (namespace === undefined || namespace === "") return { kind: "unreadable" };
-
         try {
-            const value = await this.api.dataStore(namespace).get<unknown>(settingsKey).getData();
+            const value = await this.api
+                .dataStore(this.namespace)
+                .get<unknown>(settingsKey)
+                .getData();
             if (value === undefined) return { kind: "missing" };
 
             return moveSettingsCodec.decode(value).caseOf<SettingsResult>({

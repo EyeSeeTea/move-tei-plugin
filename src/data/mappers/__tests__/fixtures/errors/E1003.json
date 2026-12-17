@@ -1,0 +1,28 @@
+{
+    "request": {
+        "path": "tracker?async=false&atomicMode=ALL&importStrategy=UPDATE&reportMode=ERRORS",
+        "status": 409
+    },
+    "response": {
+        "stats": {
+            "created": 0,
+            "deleted": 0,
+            "ignored": 3,
+            "total": 3,
+            "updated": 0
+        },
+        "status": "ERROR",
+        "validationReport": {
+            "errorReports": [
+                {
+                    "args": ["MTuserMove1", "UXTkBXo7UsV"],
+                    "errorCode": "E1003",
+                    "message": "User: `MTuserMove1` has no write access to TrackedEntity: `UXTkBXo7UsV`.",
+                    "trackerType": "TRACKED_ENTITY",
+                    "uid": "UXTkBXo7UsV"
+                }
+            ],
+            "warningReports": []
+        }
+    }
+}

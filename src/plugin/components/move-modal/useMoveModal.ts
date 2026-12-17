@@ -5,7 +5,7 @@ import { MoveRequest } from "../../../domain/entities/MoveRequest";
 import { Id, ProgramId } from "../../../domain/entities/Ref";
 import { reloadEnrollmentPage } from "../../capture/reload-enrollment";
 import { useAppContext } from "../../contexts/app-context";
-import { saveMoveSuccess } from "../../hooks/useMoveSuccessAlert";
+import { discardMoveSuccess, saveMoveSuccess } from "../../hooks/useMoveSuccessAlert";
 import {
     initialMoveModalState,
     MoveModalEvent,
@@ -91,6 +91,7 @@ export const useMoveModal = (
                         "OCBA Move TEI: the enrollment page could not be reloaded",
                         error
                     );
+                    discardMoveSuccess();
                     dispatch({ type: "reload-failed" });
                 }
                 return;

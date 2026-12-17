@@ -23,9 +23,12 @@ export const pendingRecordKey = (teiId: Id): string => `pending-${teiId}`;
 
 export const abandonedAfterMs = 10 * 60 * 1000;
 
-export const isIdle = (pending: PendingRecord, now: Date): boolean =>
-    pending.releasedAt !== undefined ||
-    now.getTime() - Date.parse(pending.takenAt) > abandonedAfterMs;
+export const isIdle = (pending: PendingRecord, now: Date): boolean => {
+    if (pending.releasedAt !== undefined) return true;
+    const age = now.getTime() - Date.parse(pending.takenAt);
+    // A takenAt that is not a date gives NaN, which never passes the limit: the lock would last forever.
+    return Number.isNaN(age) || age > abandonedAfterMs;
+};
 
 export type OwnerBehind = Readonly<{ program: ProgramId; to: OrgUnitId }>;
 

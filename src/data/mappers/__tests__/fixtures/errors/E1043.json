@@ -1,0 +1,39 @@
+{
+    "request": {
+        "path": "tracker?async=false&atomicMode=ALL&importStrategy=UPDATE&reportMode=ERRORS",
+        "status": 409
+    },
+    "response": {
+        "stats": {
+            "created": 0,
+            "deleted": 0,
+            "ignored": 3,
+            "total": 3,
+            "updated": 0
+        },
+        "status": "ERROR",
+        "validationReport": {
+            "errorReports": [
+                {
+                    "args": [
+                        "Event(event=GODliBgdc4E, status=COMPLETED, program=MetadataIdentifier(idScheme=UID, identifier=MTprogramE1, attributeValue=null), programStage=MetadataIdentifier(idScheme=UID, identifier=MTstageE001, attributeValue=null), enrollment=JC5WE7Mxy7F, orgUnit=MetadataIdentifier(idScheme=UID, identifier=g8upMTyEZGZ, attributeValue=null), occurredAt=2026-09-01T00:00:00Z, scheduledAt=null, createdAtClient=null, updatedAtClient=null, attributeOptionCombo=MetadataIdentifier(idScheme=UID, identifier=null, attributeValue=null), attributeCategoryOptions=[], completedAt=2026-09-02T00:00:00Z, geometry=null, assignedUser=null, dataValues=[], notes=[])"
+                    ],
+                    "errorCode": "E1043",
+                    "message": "Event: `GODliBgdc4E` completeness date has expired, not possible to create, edit or delete Event.",
+                    "trackerType": "EVENT",
+                    "uid": "GODliBgdc4E"
+                },
+                {
+                    "args": [
+                        "Event(event=GODliBgdc4E, status=COMPLETED, program=MetadataIdentifier(idScheme=UID, identifier=MTprogramE1, attributeValue=null), programStage=MetadataIdentifier(idScheme=UID, identifier=MTstageE001, attributeValue=null), enrollment=JC5WE7Mxy7F, orgUnit=MetadataIdentifier(idScheme=UID, identifier=g8upMTyEZGZ, attributeValue=null), occurredAt=2026-09-01T00:00:00Z, scheduledAt=null, createdAtClient=null, updatedAtClient=null, attributeOptionCombo=MetadataIdentifier(idScheme=UID, identifier=null, attributeValue=null), attributeCategoryOptions=[], completedAt=2026-09-02T00:00:00Z, geometry=null, assignedUser=null, dataValues=[], notes=[])"
+                    ],
+                    "errorCode": "E1047",
+                    "message": "Event: `GODliBgdc4E` date belongs to an expired period, not possible to create, edit or delete Event.",
+                    "trackerType": "EVENT",
+                    "uid": "GODliBgdc4E"
+                }
+            ],
+            "warningReports": []
+        }
+    }
+}

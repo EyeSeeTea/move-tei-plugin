@@ -12,26 +12,29 @@ export type FakeMoveRepository = MoveRepository & {
 type Options = Readonly<{
     context: MoveContext;
     validateProblems?: ReadonlyArray<MoveProblem>;
-    applyResults?: ReadonlyArray<ApplyResult>;
+    applyResult?: ApplyResult;
     restoreProblems?: ReadonlyArray<MoveProblem>;
 }>;
 
 export const fakeMoveRepository = (options: Options): FakeMoveRepository => {
     const received: FakeMoveRepository["received"] = { validate: [], apply: [], restore: [] };
-    const applyResults = options.applyResults ?? [{ kind: "applied" }];
+    const readable = options.context.trackedEntity.id;
 
     return {
         received,
-        getContext: async () => options.context,
+        // Only the patient of its context: a use case that asks for another one fails its test.
+        getContext: async teiId => {
+            if (teiId !== readable)
+                throw new Error(`fakeMoveRepository reads ${readable}, not ${teiId}`);
+            return options.context;
+        },
         validate: async plan => {
             received.validate.push(plan);
             return options.validateProblems ?? [];
         },
         apply: async plan => {
             received.apply.push(plan);
-            const result = applyResults[Math.min(received.apply.length, applyResults.length) - 1];
-            if (!result) throw new Error("fakeMoveRepository needs at least one apply result");
-            return result;
+            return options.applyResult ?? { kind: "applied" };
         },
         restore: async teiId => {
             received.restore.push(teiId);

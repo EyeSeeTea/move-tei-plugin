@@ -1,22 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { NotMovableProgram } from "../MoveContext";
-import { buildMovePlan, PlanResult } from "../MovePlan";
+import { buildMovePlan, EnrollmentMove, PlanResult } from "../MovePlan";
+import { Enrollment } from "../Tracker";
 import {
     teiId,
     registration,
-    origin,
-    otherOrigin,
     svDestination,
     mhDestination,
     sv,
     mh,
     mhGroup,
+    svCompleted,
+    svEnrollment,
     mhCompleted,
     mhActive,
+    mhGroupEnrollment,
     context,
     request,
     noDataWrite,
+    programsWith,
+    registrationReadOnly,
 } from "./moveFixtures";
+
+const goneProgram = "ProgramGone1";
 
 const planOf = (result: PlanResult) => {
     if (result.kind !== "planned")
@@ -24,91 +29,77 @@ const planOf = (result: PlanResult) => {
     return result.plan;
 };
 
+/** An enrollment moved whole: from where it is now to `to`, with every one of its events. */
+const moveOf = (enrollment: Enrollment, to: string): EnrollmentMove => ({
+    program: enrollment.program,
+    enrollment: enrollment.id,
+    from: enrollment.orgUnit,
+    to,
+    events: enrollment.events.map(event => event.id),
+});
+
 describe("buildMovePlan", () => {
     describe("plans", () => {
         it("every enrollment of the current program, and the registration, to the current destination", () => {
-            expect(buildMovePlan(context(), request())).toEqual({
+            const result = buildMovePlan(
+                context({ enrollments: [svCompleted, mhActive, svEnrollment] }),
+                request()
+            );
+
+            expect(result).toEqual({
                 kind: "planned",
                 plan: {
                     trackedEntity: teiId,
                     currentProgram: sv,
                     trackedEntityOrgUnit: { from: registration, to: svDestination },
                     moves: [
-                        {
-                            program: sv,
-                            enrollment: "EnrollSV000",
-                            from: otherOrigin,
-                            to: svDestination,
-                            events: ["EventSV0000"],
-                        },
-                        {
-                            program: sv,
-                            enrollment: "EnrollSV001",
-                            from: origin,
-                            to: svDestination,
-                            events: ["EventSV0001", "EventSV0002"],
-                        },
+                        moveOf(svCompleted, svDestination),
+                        moveOf(svEnrollment, svDestination),
                     ],
                 },
             });
         });
 
-        it("every enrollment of another requested program to its own destination, after the current program", () => {
-            const result = buildMovePlan(context(), request([[mh, mhDestination]]));
+        it("every enrollment of another requested program to its own destination, after the current program, whatever order they were read in", () => {
+            const shuffled = [mhCompleted, svCompleted, mhGroupEnrollment, svEnrollment, mhActive];
+
+            const result = buildMovePlan(
+                context({ enrollments: shuffled }),
+                request([[mh, mhDestination]])
+            );
 
             expect(planOf(result).moves).toEqual([
-                {
-                    program: sv,
-                    enrollment: "EnrollSV000",
-                    from: otherOrigin,
-                    to: svDestination,
-                    events: ["EventSV0000"],
-                },
-                {
-                    program: sv,
-                    enrollment: "EnrollSV001",
-                    from: origin,
-                    to: svDestination,
-                    events: ["EventSV0001", "EventSV0002"],
-                },
-                {
-                    program: mh,
-                    enrollment: "EnrollMH001",
-                    from: otherOrigin,
-                    to: mhDestination,
-                    events: ["EventMH0001"],
-                },
-                {
-                    program: mh,
-                    enrollment: "EnrollMH002",
-                    from: origin,
-                    to: mhDestination,
-                    events: ["EventMH0002", "EventMH0003"],
-                },
+                moveOf(svCompleted, svDestination),
+                moveOf(svEnrollment, svDestination),
+                moveOf(mhCompleted, mhDestination),
+                moveOf(mhActive, mhDestination),
             ]);
         });
 
         it("the current destination when others repeats the current program", () => {
-            const result = buildMovePlan(context(), request([[sv, mhDestination]]));
+            const result = buildMovePlan(
+                context({ enrollments: [svCompleted, svEnrollment] }),
+                request([[sv, mhDestination]])
+            );
 
-            expect(planOf(result).trackedEntityOrgUnit.to).toBe(svDestination);
-            expect(planOf(result).moves.map(move => [move.enrollment, move.to])).toEqual([
-                ["EnrollSV000", svDestination],
-                ["EnrollSV001", svDestination],
+            expect([planOf(result).trackedEntityOrgUnit.to, planOf(result).moves]).toEqual([
+                svDestination,
+                [moveOf(svCompleted, svDestination), moveOf(svEnrollment, svDestination)],
             ]);
         });
 
         it("ignoring a flagged program that is not requested", () => {
             const result = buildMovePlan(
-                context({ notMovable: [noDataWrite(mhGroup)] }),
+                context({
+                    enrollments: [svEnrollment, mhGroupEnrollment, mhActive],
+                    ...noDataWrite(mhGroup),
+                }),
                 request([[mh, mhDestination]])
             );
 
-            expect(planOf(result).moves.map(move => move.enrollment)).toEqual([
-                "EnrollSV000",
-                "EnrollSV001",
-                "EnrollMH001",
-                "EnrollMH002",
+            expect(planOf(result).moves).toEqual([
+                moveOf(svEnrollment, svDestination),
+                moveOf(mhActive, mhDestination),
             ]);
         });
     });
@@ -127,30 +118,35 @@ describe("buildMovePlan", () => {
         });
 
         it("when another requested program has no enrollment in the fresh read", () => {
-            const result = buildMovePlan(context(), request([["ProgramGone1", mhDestination]]));
+            const result = buildMovePlan(
+                context({ enrollments: [svEnrollment] }),
+                request([[goneProgram, mhDestination]])
+            );
 
             expect(result).toEqual({
                 kind: "invalid",
-                problems: [{ kind: "not-enrolled", program: "ProgramGone1" }],
+                problems: [{ kind: "not-enrolled", program: goneProgram }],
             });
         });
 
         it("when the current program is flagged as not movable, so nothing can move", () => {
-            const flagged: NotMovableProgram = { program: sv, reason: "no-stage-access" };
             const result = buildMovePlan(
-                context({ notMovable: [flagged] }),
+                context({
+                    enrollments: [svEnrollment, mhActive],
+                    programs: programsWith({ [sv]: { dataRead: false, dataWrite: false } }),
+                }),
                 request([[mh, mhDestination]])
             );
 
             expect(result).toEqual({
                 kind: "invalid",
-                problems: [{ kind: "program-not-movable", ...flagged }],
+                problems: [{ kind: "program-not-movable", program: sv, reason: "no-stage-access" }],
             });
         });
 
         it("when another requested program is flagged as not movable", () => {
             const result = buildMovePlan(
-                context({ notMovable: [noDataWrite(mh)] }),
+                context({ enrollments: [svEnrollment, mhActive], ...noDataWrite(mh) }),
                 request([[mh, mhDestination]])
             );
 
@@ -161,7 +157,10 @@ describe("buildMovePlan", () => {
         });
 
         it("when the user cannot change the registration, which always moves", () => {
-            const result = buildMovePlan(context({ registrationMovable: false }), request());
+            const result = buildMovePlan(
+                context({ enrollments: [svEnrollment], ...registrationReadOnly }),
+                request()
+            );
 
             expect(result).toEqual({
                 kind: "invalid",
@@ -173,8 +172,8 @@ describe("buildMovePlan", () => {
             const result = buildMovePlan(
                 context({
                     enrollments: [mhActive],
-                    notMovable: [noDataWrite(mh)],
-                    registrationMovable: false,
+                    ...noDataWrite(mh),
+                    ...registrationReadOnly,
                 }),
                 request([[mh, mhDestination]])
             );

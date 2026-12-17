@@ -6,14 +6,13 @@ import { RestoreMoveUseCase } from "../RestoreMoveUseCase";
 import { fakeMoveRepository } from "./fakeMoveRepository";
 
 describe("GetMoveContextUseCase", () => {
-    it("returns the context the repository reads", async () => {
-        const interrupted = context({ interrupted: true });
+    // The fake only reads its own patient, so this fails if the use case asks for another one.
+    it("reads the context of the patient it is asked for", async () => {
+        const read = context();
 
         expect(
-            await new GetMoveContextUseCase(fakeMoveRepository({ context: interrupted })).execute(
-                teiId
-            )
-        ).toBe(interrupted);
+            await new GetMoveContextUseCase(fakeMoveRepository({ context: read })).execute(teiId)
+        ).toBe(read);
     });
 });
 
