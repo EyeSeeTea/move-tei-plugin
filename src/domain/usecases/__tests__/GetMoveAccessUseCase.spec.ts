@@ -72,20 +72,16 @@ describe("GetMoveAccessUseCase", () => {
             expect(access).toEqual({ kind: "allowed", ...flags, captureRoots });
         });
 
-        it("carrying each authority flag on its own", async () => {
-            const onlyExpired = await execute(
-                settingsFound,
-                user([allowedRoleId], { canEditExpired: true, canReopenCompleted: false })
-            );
-            const onlyReopen = await execute(
-                settingsFound,
-                user([allowedRoleId], { canEditExpired: false, canReopenCompleted: true })
-            );
+        it.each<AuthorityFlags>([
+            { canEditExpired: true, canReopenCompleted: false },
+            { canEditExpired: false, canReopenCompleted: true },
+        ])(
+            "carrying each authority flag on its own (canEditExpired $canEditExpired, canReopenCompleted $canReopenCompleted)",
+            async flags => {
+                const access = await execute(settingsFound, user([allowedRoleId], flags));
 
-            expect([onlyExpired, onlyReopen]).toEqual([
-                { kind: "allowed", canEditExpired: true, canReopenCompleted: false, captureRoots },
-                { kind: "allowed", canEditExpired: false, canReopenCompleted: true, captureRoots },
-            ]);
-        });
+                expect(access).toEqual({ kind: "allowed", ...flags, captureRoots });
+            }
+        );
     });
 });

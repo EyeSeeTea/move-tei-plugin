@@ -53,6 +53,10 @@ export const registrationReadOnly: Pick<MoveContext, "trackedEntity"> = {
     trackedEntity: { id: teiId, orgUnit: registration, writable: false },
 };
 
+/**
+ * A tracked entity enrolled in the three programs. The default enrollments are in the order a read can
+ * return them, mixed across programs; a test whose result depends on them passes its own.
+ */
 export const context = (overrides: Partial<MoveContext> = {}): MoveContext => ({
     trackedEntity: { id: teiId, orgUnit: registration, writable: true },
     enrollments: [mhCompleted, svCompleted, mhGroupEnrollment, svEnrollment, mhActive],
