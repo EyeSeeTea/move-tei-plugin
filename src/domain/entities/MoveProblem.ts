@@ -13,6 +13,13 @@ export const notMovableReasons = [
 
 export type NotMovableReason = (typeof notMovableReasons)[number];
 
+/**
+ * What can stop or interrupt a move. Business problems (`locked-event`, `not-enrolled`…) sit next to
+ * some that come from how DHIS2 imports tracker data (`completion-blocked`, `owner-not-updated`,
+ * `not-at-destination`, `other` with the importer's code). This is a deliberate design decision: the
+ * plugin only exists for DHIS2, and a separate translation layer would add code without a second
+ * backend to justify it. Revisit it if the backend, or the way DHIS2 reports errors, changes.
+ */
 export type MoveProblem =
     | Readonly<{ kind: "locked-event"; event: Id; program: ProgramId; reason: LockedReason }>
     | Readonly<{ kind: "program-not-assigned"; program: ProgramId; orgUnit: OrgUnitId }>
