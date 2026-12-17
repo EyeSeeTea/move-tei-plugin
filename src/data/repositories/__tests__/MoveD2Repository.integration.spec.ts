@@ -10,7 +10,7 @@ import { MoveD2Repository } from "../MoveD2Repository";
 import { Credentials, keptNote, sierraLeone, sierraLeoneSeed } from "./sierraLeoneSeed";
 
 // Set in .env.local, which vitest.config.mts loads (see README, "Integration test").
-const variables = ["MOVE_IT_BASE", "MOVE_IT_ADMIN_USER", "MOVE_IT_ADMIN_PASSWORD"] as const;
+const variables = ["TEST_DHIS2_URL", "TEST_DHIS2_ADMIN_USER", "TEST_DHIS2_ADMIN_PASSWORD"] as const;
 const missing = variables.filter(name => !process.env[name]);
 const variable = (name: (typeof variables)[number]): string => process.env[name] ?? "";
 
@@ -18,11 +18,15 @@ const namespace = "ocba-move-tei";
 const { destination } = sierraLeone;
 
 const apiAs = ({ username, password }: Credentials) =>
-    new D2Api({ baseUrl: variable("MOVE_IT_BASE"), auth: { username, password }, backend: "xhr" });
+    new D2Api({
+        baseUrl: variable("TEST_DHIS2_URL"),
+        auth: { username, password },
+        backend: "xhr",
+    });
 const admin = () =>
     apiAs({
-        username: variable("MOVE_IT_ADMIN_USER"),
-        password: variable("MOVE_IT_ADMIN_PASSWORD"),
+        username: variable("TEST_DHIS2_ADMIN_USER"),
+        password: variable("TEST_DHIS2_ADMIN_PASSWORD"),
     });
 
 const moveAs = (user: Credentials) => {
