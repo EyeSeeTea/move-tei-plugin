@@ -1,4 +1,10 @@
-import { MoveContext } from "../../../domain/entities/MoveContext";
+import {
+    isInterrupted,
+    movabilityProblems,
+    MoveContext,
+    notMovablePrograms,
+    notMovableReason,
+} from "../../../domain/entities/MoveContext";
 import { MovePlan } from "../../../domain/entities/MovePlan";
 import { MovePreview } from "../../../domain/entities/MovePreview";
 import { MoveProblem } from "../../../domain/entities/MoveProblem";
@@ -63,7 +69,7 @@ const noDestinations: Destinations = { current: undefined, others: new Map() };
 export const requestOf = (choice: Choice): MoveRequest | undefined => {
     const { session, destinations } = choice;
     if (destinations.current === undefined) return undefined;
-    const notMovable = new Set(session.context.notMovable.map(flagged => flagged.program));
+    const notMovable = new Set(notMovablePrograms(session.context).map(flagged => flagged.program));
 
     return {
         teiId: session.context.trackedEntity.id,
@@ -76,23 +82,18 @@ export const requestOf = (choice: Choice): MoveRequest | undefined => {
     };
 };
 
+const fixedByReading = (problem: MoveProblem): boolean =>
+    problem.kind === "program-not-movable" && problem.reason === "read-mismatch";
+
 const stateOnOpen = (session: Session): MoveModalState => {
     const { context, currentProgram } = session;
-    const current = context.notMovable.find(flagged => flagged.program === currentProgram);
-    const isEnrolled = context.enrollments.some(
-        enrollment => enrollment.program === currentProgram
+    const problems = movabilityProblems(context, [currentProgram]).filter(
+        problem => !fixedByReading(problem)
     );
 
-    const problems: ReadonlyArray<MoveProblem> = [
-        ...(isEnrolled ? [] : [{ kind: "not-enrolled" as const, program: currentProgram }]),
-        ...(context.registrationMovable ? [] : [{ kind: "registration-not-movable" as const }]),
-        ...(current && current.reason !== "read-mismatch"
-            ? [{ kind: "program-not-movable" as const, ...current }]
-            : []),
-    ];
-
     if (isNonEmpty(problems)) return { kind: "cannot-move", session, problems };
-    if (current) return { kind: "needs-reload", session };
+    if (notMovableReason(context, currentProgram) === "read-mismatch")
+        return { kind: "needs-reload", session };
     return { kind: "choosing", session, destinations: noDestinations, restoreProblems: [] };
 };
 
@@ -137,7 +138,7 @@ export const moveModalReducer = (state: MoveModalState, event: MoveModalEvent): 
             return { ...state, destinations: { ...state.destinations, others } };
         }
         case "restore":
-            return state.kind === "choosing" && state.session.context.interrupted
+            return state.kind === "choosing" && isInterrupted(state.session.context)
                 ? { kind: "restoring", session: state.session, destinations: state.destinations }
                 : state;
         case "restore-finished":

@@ -1,0 +1,30 @@
+{
+    "request": {
+        "path": "tracker?async=false&atomicMode=ALL&importMode=VALIDATE&importStrategy=CREATE&reportMode=ERRORS&skipRuleEngine=true&skipSideEffects=true",
+        "status": 409
+    },
+    "response": {
+        "stats": {
+            "created": 0,
+            "deleted": 0,
+            "ignored": 1,
+            "total": 1,
+            "updated": 0
+        },
+        "status": "ERROR",
+        "validationReport": {
+            "errorReports": [
+                {
+                    "args": [
+                        "MetadataIdentifier(idScheme=UID, identifier=WUHDlcbW0iu, attributeValue=null)"
+                    ],
+                    "errorCode": "E1303",
+                    "message": "Mandatory DataElement `WUHDlcbW0iu` is not present.",
+                    "trackerType": "EVENT",
+                    "uid": "CopyueRtJn0"
+                }
+            ],
+            "warningReports": []
+        }
+    }
+}

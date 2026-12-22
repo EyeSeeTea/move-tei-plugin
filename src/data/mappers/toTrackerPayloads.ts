@@ -58,10 +58,12 @@ export const toTrackerPayloads = (
     const events = read.events.filter(event => destinationOf.has(event.enrollment));
     const to = (event: D2Event): OrgUnitId => destinationOf.get(event.enrollment) ?? event.orgUnit;
 
+    // An event completed without completedAt is reopened too, or the move would fail with E1326;
+    // its last update stands in for the completion, which is usually the last change made to it.
     const completedAtOf = (event: D2Event): string | undefined =>
         relockedAt.get(event.event) ??
         (event.status === "COMPLETED" && lockedStages.has(event.programStage)
-            ? event.completedAt
+            ? (event.completedAt ?? event.updatedAt)
             : undefined);
 
     const locked: ReadonlyArray<LockedEvent & { source: D2Event }> = events.flatMap(event => {

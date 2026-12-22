@@ -7,6 +7,11 @@ const trackedEntityCodec = Codec.interface({
     programOwners: optional(array(Codec.interface({ program: string, orgUnit: string }))),
 });
 
+// fields=* on a tracked entity lists its enrollments (2.42 and 2.43), whatever the program.
+const enrolledProgramsCodec = Codec.interface({
+    enrollments: array(Codec.interface({ program: string })),
+});
+
 const enrollmentCodec = Codec.interface({
     enrollment: string,
     program: string,
@@ -22,6 +27,7 @@ const eventCodec = Codec.interface({
     status: string,
     occurredAt: optional(string),
     completedAt: optional(string),
+    updatedAt: optional(string),
 });
 
 const orgUnitCodec = Codec.interface({ id: string, displayName: string, path: string });
@@ -92,6 +98,16 @@ export const parseTrackedEntity = keepingAllFields(trackedEntityCodec, "tracked 
 export const parseEnrollment = keepingAllFields(enrollmentCodec, "enrollment");
 export const parseEvent = keepingAllFields(eventCodec, "event");
 
+/** The programs a tracked entity is enrolled in, read from its own `fields=*` read. */
+export const parseEnrolledPrograms = (trackedEntity: unknown): ReadonlyArray<string> => [
+    ...new Set(
+        keepingAllFields(
+            enrolledProgramsCodec,
+            "tracked entity enrollments"
+        )(trackedEntity).enrollments.map(enrollment => enrollment.program)
+    ),
+];
+
 const parsing =
     <T>(codec: Codec<T>, what: string) =>
     (raw: unknown): T =>
@@ -106,3 +122,12 @@ export const parseProgram = parsing(programCodec, "program metadata");
 export const parseProgramStages = parsing(programStagesCodec, "program stages");
 export const parseOrgUnit = parsing(orgUnitCodec, "organisation unit");
 export const parseDataElement = parsing(dataElementCodec, "data element");
+
+const dataWriteCodec = Codec.interface({ data: Codec.interface({ write: boolean }) });
+
+/** Whether an `access` grants data write. d2-api types `access` without its `data` part, which the server sends. */
+export const grantsDataWrite = (access: unknown): boolean =>
+    dataWriteCodec
+        .decode(access)
+        .map(({ data }) => data.write)
+        .orDefault(false);

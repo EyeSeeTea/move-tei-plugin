@@ -1,0 +1,41 @@
+{
+    "request": {
+        "path": "tracker?async=false&atomicMode=ALL&importStrategy=UPDATE&importMode=VALIDATE",
+        "status": 409
+    },
+    "response": {
+        "stats": {
+            "created": 0,
+            "deleted": 0,
+            "ignored": 3,
+            "total": 3,
+            "updated": 0
+        },
+        "status": "ERROR",
+        "validationReport": {
+            "errorReports": [
+                {
+                    "args": [
+                        "org.hisp.dhis.user.UserDetailsImpl@a535871c",
+                        "{\"class\":\"class org.hisp.dhis.organisationunit.OrganisationUnit\", \"hashCode\":\"864923512\", \"id\":\"758905\", \"uid\":\"tlMeFk8C4CG\", \"code\":\"OU_758905\", \"name\":\"Badala MCHP\", \"shortName\":\"null\", \"description\":\"null\", \"created\":\"Thu Dec 10 16:41:39 UTC 2026\", \"lastUpdated\":\"Thu Dec 10 16:41:39 UTC 2026\" }"
+                    ],
+                    "errorCode": "E1000",
+                    "message": "User: `MTuserMove1` has no write access to OrganisationUnit: `tlMeFk8C4CG`.",
+                    "trackerType": "EVENT",
+                    "uid": "vY6eo2y4Y64"
+                },
+                {
+                    "args": [
+                        "org.hisp.dhis.user.UserDetailsImpl@a535871c",
+                        "{\"class\":\"class org.hisp.dhis.organisationunit.OrganisationUnit\", \"hashCode\":\"864923512\", \"id\":\"758905\", \"uid\":\"tlMeFk8C4CG\", \"code\":\"OU_758905\", \"name\":\"Badala MCHP\", \"shortName\":\"null\", \"description\":\"null\", \"created\":\"Thu Dec 10 16:41:39 UTC 2026\", \"lastUpdated\":\"Thu Dec 10 16:41:39 UTC 2026\" }"
+                    ],
+                    "errorCode": "E1000",
+                    "message": "User: `MTuserMove1` has no write access to OrganisationUnit: `tlMeFk8C4CG`.",
+                    "trackerType": "ENROLLMENT",
+                    "uid": "UhkZE8U1Hzy"
+                }
+            ],
+            "warningReports": []
+        }
+    }
+}

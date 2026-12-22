@@ -12,7 +12,8 @@ import {
 import React from "react";
 import { MoveAccess } from "../../../domain/entities/MoveAccess";
 import { DestinationPicker } from "./DestinationPicker";
-import { destinationOptions, originsOf, originsOfProgram } from "./destinations";
+import { isInterrupted, notMovablePrograms, originsOf } from "../../../domain/entities/MoveContext";
+import { destinationOptions, originsOfProgram } from "./destinations";
 import { MoveModalEvent, MoveModalState, requestOf } from "./move-modal-state";
 import { listOf, Names, namesOf } from "./names";
 import { OtherPrograms } from "./OtherPrograms";
@@ -201,7 +202,7 @@ function screenOf(
                 content: <ChooseDestinations state={state} dispatch={dispatch} access={access} />,
                 actions: [
                     closeButton(onClose, i18n.t("Cancel")),
-                    ...(state.session.context.notMovable.some(
+                    ...(notMovablePrograms(state.session.context).some(
                         flagged => flagged.reason === "read-mismatch"
                     )
                         ? [recoveryButton("reload", dispatch, false)]
@@ -368,7 +369,7 @@ function ChooseDestinations({
 
     return (
         <React.Fragment>
-            {context.interrupted && (
+            {isInterrupted(context) && (
                 <NoticeBox
                     warning
                     dataTest={interruptedNoticeDataTest}

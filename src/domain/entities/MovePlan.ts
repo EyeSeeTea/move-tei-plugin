@@ -1,5 +1,5 @@
 import { isNonEmpty, NonEmptyArray } from "../../utils/ts-utils";
-import { MoveContext } from "./MoveContext";
+import { MoveContext, movabilityProblems } from "./MoveContext";
 import { MoveProblem } from "./MoveProblem";
 import { MoveRequest } from "./MoveRequest";
 import { Id, OrgUnitId, ProgramId } from "./Ref";
@@ -41,29 +41,16 @@ export const buildMovePlan = (ctx: MoveContext, request: MoveRequest): PlanResul
         .filter(([program]) => program !== current.program)
         .map(([program, to]) => ({ program, moves: movesOf(program, to) }));
 
-    const requested = new Set([current.program, ...others.map(other => other.program)]);
+    const problems = movabilityProblems(ctx, [
+        current.program,
+        ...others.map(other => other.program),
+    ]);
+    if (isNonEmpty(problems)) return { kind: "invalid", problems };
 
-    const problems: ReadonlyArray<MoveProblem> = [
-        ...others
-            .filter(other => other.moves.length === 0)
-            .map(other => ({ kind: "not-enrolled" as const, program: other.program })),
-        ...ctx.notMovable
-            .filter(flagged => requested.has(flagged.program))
-            .map(flagged => ({ kind: "program-not-movable" as const, ...flagged })),
-        ...(ctx.registrationMovable ? [] : [{ kind: "registration-not-movable" as const }]),
-    ];
-
+    // movabilityProblems reports a current program without enrollments, so this only narrows.
     const [firstMove, ...restOfCurrent] = movesOf(current.program, current.to);
-
-    if (firstMove === undefined) {
-        return {
-            kind: "invalid",
-            problems: [{ kind: "not-enrolled", program: current.program }, ...problems],
-        };
-    }
-    if (isNonEmpty(problems)) {
-        return { kind: "invalid", problems };
-    }
+    if (firstMove === undefined)
+        return { kind: "invalid", problems: [{ kind: "not-enrolled", program: current.program }] };
 
     return {
         kind: "planned",

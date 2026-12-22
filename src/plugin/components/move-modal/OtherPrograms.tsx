@@ -1,9 +1,9 @@
 import i18n from "../../i18n";
 import { SingleSelect, SingleSelectOption } from "@dhis2/ui";
 import React from "react";
-import { MoveContext } from "../../../domain/entities/MoveContext";
+import { MoveContext, notMovableReason, originsOf } from "../../../domain/entities/MoveContext";
 import { OrgUnitId, ProgramId } from "../../../domain/entities/Ref";
-import { destinationOptions, originsOf } from "./destinations";
+import { destinationOptions } from "./destinations";
 import { listOf, Names } from "./names";
 import { notMovableText } from "./problem-messages";
 
@@ -56,7 +56,7 @@ export function OtherPrograms(props: OtherProgramsProps): React.ReactElement | n
                     0
                 );
                 const origin = listOf(originsOf(context, program).map(names.orgUnit));
-                const notMovable = context.notMovable.find(flagged => flagged.program === program);
+                const notMovable = notMovableReason(context, program);
                 const options = destinationOptions(context, program, captureRoots);
 
                 return (
@@ -84,7 +84,7 @@ export function OtherPrograms(props: OtherProgramsProps): React.ReactElement | n
                         {notMovable ? (
                             <p>
                                 {i18n.t("Cannot be moved. {{reason}} It will stay at {{origin}}.", {
-                                    reason: notMovableText(program, notMovable.reason, names),
+                                    reason: notMovableText(program, notMovable, names),
                                     origin,
                                 })}
                             </p>

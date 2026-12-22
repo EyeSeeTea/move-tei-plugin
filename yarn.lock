@@ -2490,7 +2490,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dhis2/cli-app-scripts@npm:^12.11.0-alpha.1":
+"@dhis2/cli-app-scripts@npm:12.11.5":
   version: 12.11.5
   resolution: "@dhis2/cli-app-scripts@npm:12.11.5"
   dependencies:
@@ -2900,9 +2900,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@eyeseetea/d2-api@npm:^1.21.0":
-  version: 1.21.0
-  resolution: "@eyeseetea/d2-api@npm:1.21.0"
+"@eyeseetea/d2-api@npm:42.22.0-beta.3":
+  version: 42.22.0-beta.3
+  resolution: "@eyeseetea/d2-api@npm:42.22.0-beta.3"
   dependencies:
     abort-controller: "npm:3.0.0"
     axios: "npm:1.6.4"
@@ -2913,7 +2913,7 @@ __metadata:
     iconv-lite: "npm:0.6.2"
     lodash: "npm:4.17.21"
     qs: "npm:6.9.7"
-  checksum: 10c0/f70c2e34b7a284ccec23ea24869cc764b2607b09a55acdd1b8fea0a19337a729277f5a1a3fdd2cc4bf53539527ed5f04aaf32308d676f5f9cef5cce46ec1f2e4
+  checksum: 10c0/0d2b24686635c88898e6a42128c4c79e8792d94260f1cdfaa7da33a90b792ea4b99d9124a366b929d6515598a0855adc54618ef23ce758b11457ec76d929b487
   languageName: node
   linkType: hard
 
@@ -4028,21 +4028,29 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react-dom@npm:^19.2.3":
-  version: 19.3.0
-  resolution: "@types/react-dom@npm:19.3.0"
-  peerDependencies:
-    "@types/react": ^19.3.0
-  checksum: 10c0/ce0066d28b62bc6afdd17ca84756b8fbe0f6ffc0c8b1e60739abc30e81510da2edbc1007e6ab3d974d30f5a8c25bb0f7de8d7ce09736c909fe84c0f9aed0b946
+"@types/prop-types@npm:*":
+  version: 15.7.15
+  resolution: "@types/prop-types@npm:15.7.15"
+  checksum: 10c0/b59aad1ad19bf1733cf524fd4e618196c6c7690f48ee70a327eb450a42aab8e8a063fbe59ca0a5701aebe2d92d582292c0fb845ea57474f6a15f6994b0e260b2
   languageName: node
   linkType: hard
 
-"@types/react@npm:^19.2.17":
-  version: 19.3.0
-  resolution: "@types/react@npm:19.3.0"
+"@types/react-dom@npm:^18":
+  version: 18.3.7
+  resolution: "@types/react-dom@npm:18.3.7"
+  peerDependencies:
+    "@types/react": ^18.0.0
+  checksum: 10c0/8bd309e2c3d1604a28a736a24f96cbadf6c05d5288cfef8883b74f4054c961b6b3a5e997fd5686e492be903c8f3380dba5ec017eff3906b1256529cd2d39603e
+  languageName: node
+  linkType: hard
+
+"@types/react@npm:^18":
+  version: 18.3.33
+  resolution: "@types/react@npm:18.3.33"
   dependencies:
+    "@types/prop-types": "npm:*"
     csstype: "npm:^3.2.2"
-  checksum: 10c0/fbcabf303f935ca9f36ed2dcf81751cf84744098c5a683c8a62a0fa7edd31714b48d5c46b12fd0014f7f2dfe4d9ec6de428a850748eec719a70294e51029551b
+  checksum: 10c0/8b9c0d1a0b3933d09f84b9b767006182cf89739891ed7567f6ae7efbae8a45f78a48702f78a1e6d4dbc057e52b9557baf8581346a5e00ee756cca8e958689e87
   languageName: node
   linkType: hard
 
@@ -7714,6 +7722,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"husky@npm:^9.1.7":
+  version: 9.1.7
+  resolution: "husky@npm:9.1.7"
+  bin:
+    husky: bin.js
+  checksum: 10c0/35bb110a71086c48906aa7cd3ed4913fb913823715359d65e32e0b964cb1e255593b0ae8014a5005c66a68e6fa66c38dcfa8056dbbdfb8b0187c0ffe7ee3a58f
+  languageName: node
+  linkType: hard
+
 "i18next-conv@npm:^9":
   version: 9.2.1
   resolution: "i18next-conv@npm:9.2.1"
@@ -10065,15 +10082,16 @@ __metadata:
   resolution: "ocba-move-tei@workspace:."
   dependencies:
     "@dhis2/app-runtime": "npm:^3.17.3"
-    "@dhis2/cli-app-scripts": "npm:^12.11.0-alpha.1"
+    "@dhis2/cli-app-scripts": "npm:12.11.5"
     "@dhis2/d2-i18n": "npm:^1.2.0"
     "@dhis2/ui": "npm:^10"
-    "@eyeseetea/d2-api": "npm:^1.21.0"
+    "@eyeseetea/d2-api": "npm:42.22.0-beta.3"
     "@testing-library/dom": "npm:^10.4.1"
     "@testing-library/react": "npm:^16.3.2"
     "@types/node": "npm:^26.1.1"
-    "@types/react": "npm:^19.2.17"
-    "@types/react-dom": "npm:^19.2.3"
+    "@types/react": "npm:^18"
+    "@types/react-dom": "npm:^18"
+    husky: "npm:^9.1.7"
     jsdom: "npm:31.0.1"
     prettier: "npm:^3.10.3"
     purify-ts: "npm:^2.1.4"

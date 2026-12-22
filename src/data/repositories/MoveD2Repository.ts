@@ -8,11 +8,15 @@ import { D2Api } from "../../types/d2-api";
 import { isNonEmpty, mapNonEmpty, NonEmptyArray } from "../../utils/ts-utils";
 import { generateUid } from "../../utils/uid";
 import {
+    D2Enrollment,
     D2Event,
     D2OrgUnit,
+    D2Program,
     D2ProgramStages,
+    grantsDataWrite,
     parseEnrollment,
     parseDataElement,
+    parseEnrolledPrograms,
     parseEvent,
     parseOrgUnit,
     parseProgram,
@@ -36,35 +40,61 @@ import {
     toCompletionProbe,
     toTrackerPayloads,
 } from "../mappers/toTrackerPayloads";
-import { TrackerErrorReport } from "../mappers/TrackerErrorReport";
+import { TrackerErrorReport, trackerImportReportCodec } from "../mappers/TrackerErrorReport";
 
-const programFields =
-    "id,displayName,organisationUnits[id,displayName,path],access[data[read,write]],programStages[id,displayName,blockEntryForm,access[data[read,write]]]";
+const programFields = {
+    id: true,
+    displayName: true,
+    organisationUnits: { id: true, displayName: true, path: true },
+    access: true,
+    programStages: { id: true, displayName: true, blockEntryForm: true, access: true },
+} as const;
 // A program can be assigned to thousands of org units, and validate and apply only need its locked stages.
-const programStageFields = "id,programStages[id,blockEntryForm]";
+const programStageFields = { id: true, programStages: { id: true, blockEntryForm: true } } as const;
+const orgUnitFields = { id: true, displayName: true, path: true } as const;
+// Every field of the tracker objects: the move sends back what it read, so the importer overwrites nothing (T17).
+const allFields = { $all: true } as const;
 
-const eventPageSize = 50;
+const pageSize = 50;
+export const trackedEntityUnreadable = "OCBA Move TEI: cannot read the tracked entity";
 // The completion probe creates copies of events that already exist; on a non-repeatable stage the
 // importer reports that, and only because of the copy (design 5.4).
 const ignoredInCompletionProbe = new Set(["E1039"]);
 
-type Raw = Readonly<Record<string, unknown>>;
 type ImportOutcome = Readonly<{
     ok: boolean;
     errorReports: ReadonlyArray<TrackerErrorReport>;
     status: number;
 }>;
 type FullRead = Readonly<{ read: TrackerRead; eventCounts: ReadonlyArray<EventCount> }>;
+
+/** What the datastore key holds. An unreadable record (corrupt, or another version's) is abandoned. */
+type StoredPending =
+    | Readonly<{ kind: "absent" }>
+    | Readonly<{ kind: "readable"; record: PendingRecord }>
+    | Readonly<{ kind: "unreadable" }>;
 type TargetOf = (uid: Id) => MoveTarget | undefined;
 type Lock =
     | Readonly<{ kind: "busy" }>
     | Readonly<{ kind: "held"; record: PendingRecord; inherited: boolean }>
     | Readonly<{ kind: "failed"; error: unknown }>;
 
-const listOf = (body: unknown, key: string): ReadonlyArray<unknown> => {
-    const object = (body ?? {}) as Raw;
-    const list = object[key] ?? object["instances"];
-    return Array.isArray(list) ? list : [];
+type Page<T> = Readonly<{
+    instances: ReadonlyArray<T>;
+    pager?: Readonly<{ pageCount?: number; total?: number }>;
+}>;
+
+/** Every page of a tracker read, with the total the server counted (asked with totalPages). */
+const readAllPages = async <T>(
+    readPage: (page: number) => Promise<Page<T>>,
+    page = 1,
+    acc: ReadonlyArray<T> = []
+): Promise<Readonly<{ instances: ReadonlyArray<T>; total: number }>> => {
+    const { instances, pager } = await readPage(page);
+    const all = [...acc, ...instances];
+    return page < (pager?.pageCount ?? 1)
+        ? readAllPages(readPage, page + 1, all)
+        : { instances: all, total: pager?.total ?? all.length };
 };
 
 const fail = (
@@ -96,7 +126,7 @@ export class MoveD2Repository implements MoveRepository {
     async getContext(teiId: Id): Promise<MoveContext> {
         const { read, eventCounts } = await this.readAll(teiId);
         const [programs, registrationWritable, pending] = await Promise.all([
-            this.readPrograms(read, programFields, parseProgram),
+            this.readPrograms(read),
             this.readRegistrationWritable(read.trackedEntity.trackedEntityType),
             this.readPending(teiId),
         ]);
@@ -245,7 +275,7 @@ export class MoveD2Repository implements MoveRepository {
                 );
             }
 
-            await this.deletePendingIfOwn(teiId, record.lockId);
+            await this.endPending(teiId, record.lockId);
             return { kind: "applied" };
         } catch (error) {
             return this.endInterrupted(teiId, lock.record, fail(unexpectedProblem(error)));
@@ -253,11 +283,12 @@ export class MoveD2Repository implements MoveRepository {
     }
 
     async restore(teiId: Id): Promise<ReadonlyArray<MoveProblem>> {
-        const existing = await this.readPending(teiId);
-        if (!existing) return [];
+        const stored = await this.readStoredPending(teiId);
+        if (stored.kind === "absent") return [];
+        const existing = stored.kind === "readable" ? stored.record : undefined;
         const lock = await this.lock(teiId, current => ({
-            destinations: current?.destinations ?? existing.destinations,
-            locked: current?.locked ?? existing.locked,
+            destinations: current?.destinations ?? existing?.destinations ?? {},
+            locked: current?.locked ?? existing?.locked ?? [],
         }));
         if (lock.kind === "busy") return [{ kind: "move-in-progress" }];
         if (lock.kind === "failed") return [unexpectedProblem(lock.error)];
@@ -268,7 +299,7 @@ export class MoveD2Repository implements MoveRepository {
                 await this.releasePendingIfOwn(teiId, lock.record.lockId);
                 return problems;
             }
-            await this.deletePendingIfOwn(teiId, lock.record.lockId);
+            await this.endPending(teiId, lock.record.lockId);
             return [];
         } catch (error) {
             await this.releasePendingIfOwn(teiId, lock.record.lockId).catch(logRecordError);
@@ -282,7 +313,8 @@ export class MoveD2Repository implements MoveRepository {
             existing: PendingRecord | undefined
         ) => Omit<PendingRecord, "lockId" | "takenAt" | "releasedAt">
     ): Promise<Lock> {
-        const existing = await this.readPending(teiId);
+        const stored = await this.readStoredPending(teiId);
+        const existing = stored.kind === "readable" ? stored.record : undefined;
         if (existing && !isIdle(existing, this.now())) return { kind: "busy" };
 
         const record: PendingRecord = {
@@ -292,7 +324,7 @@ export class MoveD2Repository implements MoveRepository {
             releasedAt: undefined,
         };
         try {
-            if (!existing)
+            if (stored.kind === "absent")
                 return (await this.createPending(teiId, record))
                     ? { kind: "held", record, inherited: false }
                     : { kind: "busy" };
@@ -322,12 +354,9 @@ export class MoveD2Repository implements MoveRepository {
         if (!isDefiniteRejection(outcome) || run.changedThisRun)
             return this.endInterrupted(teiId, record, problems);
 
-        const cleanUp = run.inherited
-            ? this.releasePendingIfOwn(teiId, record.lockId)
-            : this.deletePendingIfOwn(teiId, record.lockId).catch(() =>
-                  this.releasePendingIfOwn(teiId, record.lockId)
-              );
-        await cleanUp.catch(logRecordError);
+        await (run.inherited
+            ? this.releasePendingIfOwn(teiId, record.lockId).catch(logRecordError)
+            : this.endPending(teiId, record.lockId));
         return { kind: "rejected", problems };
     }
 
@@ -411,99 +440,105 @@ export class MoveD2Repository implements MoveRepository {
         ];
     }
 
+    /**
+     * From 2.43 enrollments and events are read per program, so the tracked entity comes first. It is
+     * read without a program: with one, 2.42 and 2.43 list only that program's enrollments and owners.
+     */
     private async readAll(teiId: Id): Promise<FullRead> {
-        const [trackedEntity, enrollmentsBody] = await Promise.all([
-            this.api.get<unknown>(`/tracker/trackedEntities/${teiId}`, { fields: "*" }).getData(),
-            this.api
-                .get<unknown>("/tracker/enrollments", {
-                    trackedEntity: teiId,
-                    fields: "*",
-                    paging: false,
-                })
-                .getData(),
-        ]);
-        const enrollments = listOf(enrollmentsBody, "enrollments").map(parseEnrollment);
-        const pages = await Promise.all(
-            enrollments.map(enrollment => this.readEvents(enrollment.enrollment))
+        const { trackedEntities } = await this.api.tracker.trackedEntities
+            .get({ trackedEntities: teiId, fields: allFields })
+            .getData();
+        const [trackedEntity] = trackedEntities;
+        // Unlike the read by id, an unknown or inaccessible tracked entity is an empty list, not a 404.
+        if (!trackedEntity) throw new Error(`${trackedEntityUnreadable} ${teiId}`);
+        const programs = await Promise.all(
+            parseEnrolledPrograms(trackedEntity).map(program => this.readProgram(teiId, program))
         );
 
         return {
             read: {
                 trackedEntity: parseTrackedEntity(trackedEntity),
-                enrollments,
-                events: pages.flatMap(page => page.events),
+                enrollments: programs.flatMap(program => program.enrollments),
+                events: programs.flatMap(program => program.events),
             },
-            eventCounts: pages.map(page => page.count),
+            eventCounts: programs.map(program => program.count),
         };
     }
 
-    /** `enrollments=` is the filter 2.42 honours (T21). */
-    private async readEvents(
-        enrollment: Id
-    ): Promise<{ events: ReadonlyArray<D2Event>; count: EventCount }> {
-        const readPage = async (
-            page: number,
-            acc: ReadonlyArray<D2Event>
-        ): Promise<{ events: ReadonlyArray<D2Event>; total: number }> => {
-            const body = await this.api
-                .get<{ pager?: { pageCount?: number; total?: number } }>("/tracker/events", {
-                    enrollments: enrollment,
-                    fields: "*",
-                    order: "createdAt:asc",
-                    page,
-                    pageSize: eventPageSize,
-                    totalPages: true,
-                })
-                .getData();
-            const events = [...acc, ...listOf(body, "events").map(parseEvent)];
-            const pageCount = body.pager?.pageCount ?? 1;
-            return page < pageCount
-                ? readPage(page + 1, events)
-                : { events, total: body.pager?.total ?? events.length };
-        };
-
-        const { events, total } = await readPage(1, []);
-        const unique = [...new Map(events.map(event => [event.event, event])).values()];
-        const own = unique.filter(event => event.enrollment === enrollment);
+    /**
+     * The tracked entity's enrollments and events in one program. Events are filtered by tracked entity
+     * and program, which d2-api's typed read supports and 2.42 and 2.43 honour; the filter by enrollment
+     * (T21) is not in its parameters.
+     */
+    private async readProgram(
+        teiId: Id,
+        program: ProgramId
+    ): Promise<
+        Readonly<{
+            enrollments: ReadonlyArray<D2Enrollment>;
+            events: ReadonlyArray<D2Event>;
+            count: EventCount;
+        }>
+    > {
+        const [enrollmentRead, eventPages] = await Promise.all([
+            this.api.tracker.enrollments
+                .get({ trackedEntity: teiId, program, fields: allFields, paging: false })
+                .getData(),
+            // Paged, unlike enrollments, to compare what was read with the server's total.
+            readAllPages(page =>
+                this.api.tracker.events
+                    .get({
+                        trackedEntity: teiId,
+                        program,
+                        fields: allFields,
+                        order: "createdAt:asc",
+                        page,
+                        pageSize,
+                        totalPages: true,
+                    })
+                    .getData()
+                    .then(({ events, pager }) => ({ instances: events, pager }))
+            ),
+        ]);
+        const enrollments = enrollmentRead.enrollments.map(parseEnrollment);
+        const enrollmentIds = new Set(enrollments.map(enrollment => enrollment.enrollment));
+        const unique = [
+            ...new Map(
+                eventPages.instances.map(parseEvent).map(event => [event.event, event])
+            ).values(),
+        ];
+        const events = unique.filter(event => enrollmentIds.has(event.enrollment));
         return {
-            events: own,
-            count: { enrollment, read: own.length, foreign: unique.length - own.length, total },
+            enrollments,
+            events,
+            count: { program, read: events.length, total: eventPages.total },
         };
     }
 
-    private async readPrograms<T>(
-        read: TrackerRead,
-        fields: string,
-        parse: (raw: unknown) => T
-    ): Promise<ReadonlyArray<T>> {
-        const ids = [...new Set(read.enrollments.map(enrollment => enrollment.program))];
+    private async readPrograms(read: TrackerRead): Promise<ReadonlyArray<D2Program>> {
+        const ids = programIdsOf(read);
         if (ids.length === 0) return [];
-        const body = await this.api
-            .get<unknown>("/programs", {
-                filter: `id:in:[${ids.join(",")}]`,
-                fields,
-                paging: false,
-            })
+        const { objects } = await this.api.models.programs
+            .get({ filter: { id: { in: ids } }, fields: programFields, paging: false })
             .getData();
-        return listOf(body, "programs").map(parse);
+        return objects.map(parseProgram);
     }
 
     private async readLockedStages(read: TrackerRead): Promise<ReadonlySet<Id>> {
-        return lockedStagesOf(
-            await this.readPrograms(read, programStageFields, parseProgramStages)
-        );
+        const ids = programIdsOf(read);
+        if (ids.length === 0) return new Set();
+        const { objects } = await this.api.models.programs
+            .get({ filter: { id: { in: ids } }, fields: programStageFields, paging: false })
+            .getData();
+        return lockedStagesOf(objects.map(parseProgramStages));
     }
 
     private async readOrgUnits(ids: ReadonlyArray<OrgUnitId>): Promise<ReadonlyArray<D2OrgUnit>> {
         if (ids.length === 0) return [];
-        const body = await this.api
-            .get<unknown>("/organisationUnits", {
-                filter: `id:in:[${ids.join(",")}]`,
-                fields: "id,displayName,path",
-                paging: false,
-            })
+        const { objects } = await this.api.models.organisationUnits
+            .get({ filter: { id: { in: [...ids] } }, fields: orgUnitFields, paging: false })
             .getData();
-        return listOf(body, "organisationUnits").map(parseOrgUnit);
+        return objects.map(parseOrgUnit);
     }
 
     private async problemsOf(
@@ -525,17 +560,17 @@ export class MoveD2Repository implements MoveRepository {
     private async readFieldNames(reports: ReadonlyArray<TrackerErrorReport>): Promise<FieldNames> {
         const ids = [...new Set(reports.flatMap(report => missingFieldOf(report) ?? []))];
         if (ids.length === 0) return new Map();
-        return this.api
-            .get<unknown>("/dataElements", {
-                filter: `id:in:[${ids.join(",")}]`,
-                fields: "id,displayName",
+        return this.api.models.dataElements
+            .get({
+                filter: { id: { in: ids } },
+                fields: { id: true, displayName: true },
                 paging: false,
             })
             .getData()
             .then(
-                body =>
+                ({ objects }) =>
                     new Map(
-                        listOf(body, "dataElements")
+                        objects
                             .map(parseDataElement)
                             .map(({ id, displayName }) => [id, displayName])
                     )
@@ -544,17 +579,17 @@ export class MoveD2Repository implements MoveRepository {
     }
 
     private async readRegistrationWritable(trackedEntityType: Id): Promise<boolean> {
-        const body = await this.api
-            .get<{ access?: { data?: { write?: boolean } } }>(
-                `/trackedEntityTypes/${trackedEntityType}`,
-                {
-                    fields: "access[data[write]]",
-                }
-            )
+        const { access } = await this.api.models.trackedEntityTypes
+            .getById(trackedEntityType, { fields: { access: true } })
             .getData();
-        return body.access?.data?.write === true;
+        return grantsDataWrite(access);
     }
 
+    /**
+     * Generic, not d2-api's api.tracker.post: that one throws on the 409 whose error reports are the
+     * answer, and allows no validateStatus. The payload leaves the collections out (T17): sent back as
+     * read, they would undo a change made meanwhile (measured on 2.42.7.1 and 2.43.3).
+     */
     private async postTracker(
         payload: TrackerPayload,
         params: Readonly<Record<string, string | boolean>>
@@ -576,14 +611,17 @@ export class MoveD2Repository implements MoveRepository {
                 validateStatus: () => true,
             })
             .response();
-        const body = (response.data ?? {}) as {
-            status?: string;
-            validationReport?: { errorReports?: TrackerErrorReport[] };
-        };
-        const errorReports = body.validationReport?.errorReports ?? [];
-        // A report with warnings only is still an applied import.
-        const ok = response.status < 300 && body.status !== "ERROR" && errorReports.length === 0;
-        return { ok, errorReports, status: response.status };
+        return trackerImportReportCodec.decode(response.data).caseOf<ImportOutcome>({
+            // A body that cannot be read is no proof the import was applied.
+            Left: () => ({ ok: false, errorReports: [], status: response.status }),
+            Right: body => {
+                const errorReports = body.validationReport?.errorReports ?? [];
+                // A report with warnings only is still an applied import.
+                const ok =
+                    response.status < 300 && body.status !== "ERROR" && errorReports.length === 0;
+                return { ok, errorReports, status: response.status };
+            },
+        });
     }
 
     private async transferOwnership(
@@ -592,11 +630,13 @@ export class MoveD2Repository implements MoveRepository {
     ): Promise<ReadonlyArray<ProgramId>> {
         const results = await Promise.all(
             Object.entries(destinations).map(async ([program, ou]) => {
+                // Generic: d2-api has no ownership endpoint.
                 const response = await this.api
                     .request<unknown>({
                         method: "put",
                         url: "/tracker/ownership/transfer",
-                        params: { trackedEntity: teiId, program, ou },
+                        // orgUnit works on 2.42 and 2.43; 2.43 rejects the old `ou`.
+                        params: { trackedEntity: teiId, program, orgUnit: ou },
                         validateStatus: () => true,
                     })
                     .response();
@@ -606,35 +646,39 @@ export class MoveD2Repository implements MoveRepository {
         return results.flat();
     }
 
-    private pendingUrl(teiId: Id): string {
-        return `/dataStore/${this.namespace}/${pendingRecordKey(teiId)}`;
+    private get dataStore() {
+        return this.api.dataStore(this.namespace);
     }
 
     private async readPending(teiId: Id): Promise<PendingRecord | undefined> {
-        const response = await this.api
-            .request<unknown>({
-                method: "get",
-                url: this.pendingUrl(teiId),
-                validateStatus: status => status < 300 || status === 404,
-            })
-            .response();
-        if (response.status === 404) return undefined;
-        return pendingRecordCodec.decode(response.data).caseOf({
+        const stored = await this.readStoredPending(teiId);
+        return stored.kind === "readable" ? stored.record : undefined;
+    }
+
+    private async readStoredPending(teiId: Id): Promise<StoredPending> {
+        const value = await this.dataStore.get<unknown>(pendingRecordKey(teiId)).getData();
+        if (value === undefined) return { kind: "absent" };
+        return pendingRecordCodec.decode(value).caseOf<StoredPending>({
             Left: error => {
-                throw new Error(
-                    `OCBA Move TEI: the pending record of ${teiId} has an unexpected shape. ${error}`
+                console.error(
+                    `OCBA Move TEI: the pending record of ${teiId} is unreadable; it is treated as abandoned`,
+                    error
                 );
+                return { kind: "unreadable" };
             },
-            Right: pending => pending,
+            Right: record => ({ kind: "readable", record }),
         });
     }
 
-    /** POST fails with 409 when the key exists (measured 2026-12-08). */
+    /**
+     * POST fails with 409 when the key exists (measured 2026-12-08), which makes it the lock. Generic:
+     * d2-api's dataStore.save falls back from PUT to POST, so it would overwrite another run's lock.
+     */
     private async createPending(teiId: Id, pending: PendingRecord): Promise<boolean> {
         const response = await this.api
             .request<unknown>({
                 method: "post",
-                url: this.pendingUrl(teiId),
+                url: `/dataStore/${this.namespace}/${pendingRecordKey(teiId)}`,
                 data: pending,
                 validateStatus: status => status < 300 || status === 409,
             })
@@ -643,9 +687,7 @@ export class MoveD2Repository implements MoveRepository {
     }
 
     private async writePending(teiId: Id, pending: PendingRecord): Promise<void> {
-        await this.api
-            .request<unknown>({ method: "put", url: this.pendingUrl(teiId), data: pending })
-            .response();
+        await this.dataStore.save(pendingRecordKey(teiId), pending).getData();
     }
 
     private async releasePendingIfOwn(teiId: Id, lockId: Id): Promise<void> {
@@ -654,14 +696,27 @@ export class MoveD2Repository implements MoveRepository {
         await this.writePending(teiId, { ...current, releasedAt: this.now().toISOString() });
     }
 
+    /**
+     * Ends a lock whose work is done, never throwing: the tracker data is already where it belongs,
+     * so a failure here must not turn the outcome into an error. A record that cannot be deleted is
+     * released, which a later Restore deletes.
+     */
+    private async endPending(teiId: Id, lockId: Id): Promise<void> {
+        await this.deletePendingIfOwn(teiId, lockId)
+            .catch(() => this.releasePendingIfOwn(teiId, lockId))
+            .catch(logRecordError);
+    }
+
     private async deletePendingIfOwn(teiId: Id, lockId: Id): Promise<void> {
         const current = await this.readPending(teiId);
         if (current?.lockId !== lockId) return;
-        await this.api
-            .request<unknown>({ method: "delete", url: this.pendingUrl(teiId) })
-            .response();
+        await this.dataStore.delete(pendingRecordKey(teiId)).getData();
     }
 }
+
+const programIdsOf = (read: TrackerRead): Array<ProgramId> => [
+    ...new Set(read.enrollments.map(enrollment => enrollment.program)),
+];
 
 const lockedStagesOf = (programs: ReadonlyArray<D2ProgramStages>): ReadonlySet<Id> =>
     new Set(

@@ -38,13 +38,25 @@ function getCompositionRoot(repositories: Repositories) {
     };
 }
 
+export const missingNamespaceMessage =
+    "OCBA Move TEI: DHIS2_APP_DATASTORE_NAMESPACE is not set. Build the plugin with the repository's .env";
+
+/**
+ * The datastore namespace comes from .env at build time. A build without it has nowhere to read the
+ * settings or keep a move's record, so it stops here instead of failing later with a misleading message.
+ */
+const dataStoreNamespace = (): string => {
+    const namespace = process.env.DHIS2_APP_DATASTORE_NAMESPACE;
+    if (!namespace) throw new Error(missingNamespaceMessage);
+    return namespace;
+};
+
 export function getPluginCompositionRoot(api: D2Api) {
+    const namespace = dataStoreNamespace();
     return getCompositionRoot({
-        settingsRepository: new SettingsD2Repository(api),
+        settingsRepository: new SettingsD2Repository(api, namespace),
         currentUserRepository: new CurrentUserD2Repository(api),
-        moveRepository: new MoveD2Repository(api, {
-            namespace: process.env.DHIS2_APP_DATASTORE_NAMESPACE ?? "",
-        }),
+        moveRepository: new MoveD2Repository(api, { namespace }),
     });
 }
 
